@@ -16,12 +16,40 @@ export type SubscriptionTier = 'Basic_Route' | 'Pro_Fleet' | 'Enterprise_Termina
 
 export type PropertyOwnerType = 'Mall_Operator' | 'Municipal_LGU' | 'Private_Coop';
 
+export type ApprovalStatus = 'approved' | 'pending' | 'rejected';
+
+export type AuthProviderType = 'google' | 'password' | 'phone' | 'demo';
+
+export type ToastVariant = 'success' | 'info' | 'warning' | 'error';
+
+export interface ToastNotification {
+  id: string;
+  title?: string;
+  message: string;
+  variant: ToastVariant;
+  createdAtMs: number;
+}
+
+export interface PortalAccessRequest {
+  uid: string;
+  applicantName: string;
+  requestedRole: Exclude<UserRole, 'Commuter'>;
+  assignedTerminalId: string;
+  organization: string;
+  notes?: string;
+  status: ApprovalStatus;
+  reviewedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface User {
   user_id: string;
   email?: string;
   phone_number: string;
   full_name: string;
   role: UserRole;
+  approval_status?: ApprovalStatus;
   coop_id?: string;
   assigned_terminal_id?: string;
   trust_score: number; // 0.0 to 5.0
@@ -31,11 +59,19 @@ export interface User {
 
 export interface AuthSession {
   userId: string;
+  uid: string;
   role: UserRole;
+  approvedRole: UserRole;
+  approvalStatus: ApprovalStatus;
   fullName: string;
   email: string;
+  phoneNumber?: string;
+  emailVerified: boolean;
+  provider: AuthProviderType;
   staffCode: string;
+  assignedTerminalId?: string;
   isDemoMode: boolean;
+  isPitchMode?: boolean;
   signedInAt: string;
 }
 
@@ -214,6 +250,8 @@ export interface RouteQueueComposite {
     updatedAgoText: string;
     reportCount: number;
     confidenceLevel: 'high' | 'medium' | 'low';
+    isStale?: boolean;
+    lastReportAgeMinutes?: number | null;
     hasUnverifiedAnomaly?: boolean;
     anomalyNote?: string;
   };

@@ -1,0 +1,436 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Hardened ID validation & shared request primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        (request.auth.token.email != null && request.auth.token.email_verified == true) ||
+        (request.auth.token.phone_number != null && request.auth.token.phone_number is string && request.auth.token.phone_number.size() > 0)
+      );
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'pamadiaaa1@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function hasApprovedRole(roleName) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == roleName &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approvalStatus == 'approved';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || hasApprovedRole('System_Admin');
+    }
+
+    function isDispatcherOrAdmin() {
+      return isAdmin() || hasApprovedRole('Dispatcher');
+    }
+
+    // Pillar 5: Bounded string-array validator
+    function isValidShortIdArray(arr, maxLen) {
+      return arr is list &&
+        arr.size() <= maxLen &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 64));
+    }
+
+    // Pillar 2: Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'role',
+          'approvalStatus',
+          'trustScore',
+          'dailyPointsEarned',
+          'dailyPointsDate',
+          'favoriteRouteIds',
+          'favoriteStopIds',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'role',
+          'approvalStatus',
+          'assignedTerminalId',
+          'coopId',
+          'trustScore',
+          'dailyPointsEarned',
+          'dailyPointsDate',
+          'favoriteRouteIds',
+          'favoriteStopIds',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['Commuter', 'Dispatcher', 'Coop_Admin', 'LGU_Analyst', 'System_Admin'] &&
+        data.approvalStatus in ['approved', 'pending', 'rejected'] &&
+        (!('assignedTerminalId' in data) || (data.assignedTerminalId is string && data.assignedTerminalId.size() <= 64)) &&
+        (!('coopId' in data) || (data.coopId is string && data.coopId.size() <= 64)) &&
+        data.trustScore is number && data.trustScore >= 0.5 && data.trustScore <= 5.0 &&
+        data.dailyPointsEarned is int && data.dailyPointsEarned >= 0 && data.dailyPointsEarned <= 50 &&
+        data.dailyPointsDate is string && data.dailyPointsDate.size() >= 4 && data.dailyPointsDate.size() <= 16 &&
+        isValidShortIdArray(data.favoriteRouteIds, 25) &&
+        isValidShortIdArray(data.favoriteStopIds, 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateContact(data) {
+      return data.keys().hasAll(['uid', 'provider', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phoneNumber', 'provider', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 32)) &&
+        data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 32 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalAccessRequest(data) {
+      return data.keys().hasAll([
+          'uid',
+          'applicantName',
+          'requestedRole',
+          'assignedTerminalId',
+          'organization',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'applicantName',
+          'requestedRole',
+          'assignedTerminalId',
+          'organization',
+          'notes',
+          'status',
+          'reviewedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.applicantName is string && data.applicantName.size() >= 1 && data.applicantName.size() <= 100 &&
+        data.requestedRole in ['Dispatcher', 'Coop_Admin', 'LGU_Analyst', 'System_Admin'] &&
+        data.assignedTerminalId is string && data.assignedTerminalId.size() <= 64 &&
+        data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 120 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOccupancyReport(data) {
+      return data.keys().hasAll([
+          'reportId',
+          'queueId',
+          'routeId',
+          'vehicleId',
+          'terminalId',
+          'reporterId',
+          'reporterName',
+          'reporterType',
+          'reportedOccupancy',
+          'isValid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'reportId',
+          'queueId',
+          'routeId',
+          'vehicleId',
+          'terminalId',
+          'reporterId',
+          'reporterName',
+          'reporterType',
+          'reportedOccupancy',
+          'reportedCount',
+          'reporterTrustScore',
+          'reportWeight',
+          'isAnomaly',
+          'anomalyReason',
+          'flaggedInaccurate',
+          'flaggedCount',
+          'pointsAwarded',
+          'isValid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.reportId) &&
+        isValidId(data.queueId) &&
+        isValidId(data.routeId) &&
+        isValidId(data.vehicleId) &&
+        isValidId(data.terminalId) &&
+        isValidId(data.reporterId) &&
+        data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 100 &&
+        data.reporterType in ['Dispatcher_Verified', 'Passenger_Crowdsourced', 'SMS_Shortcode'] &&
+        data.reportedOccupancy in ['Maluwag', 'Kalahati', 'Puno'] &&
+        (!('reportedCount' in data) || (data.reportedCount is int && data.reportedCount >= 0 && data.reportedCount <= 80)) &&
+        (!('reporterTrustScore' in data) || (data.reporterTrustScore is number && data.reporterTrustScore >= 0.5 && data.reporterTrustScore <= 5.0)) &&
+        (!('reportWeight' in data) || (data.reportWeight is number && data.reportWeight >= 0 && data.reportWeight <= 10.0)) &&
+        (!('isAnomaly' in data) || data.isAnomaly is bool) &&
+        (!('anomalyReason' in data) || (data.anomalyReason is string && data.anomalyReason.size() <= 240)) &&
+        (!('flaggedInaccurate' in data) || data.flaggedInaccurate is bool) &&
+        (!('flaggedCount' in data) || (data.flaggedCount is int && data.flaggedCount >= 0 && data.flaggedCount <= 1000)) &&
+        (!('pointsAwarded' in data) || (data.pointsAwarded is int && data.pointsAwarded >= 0 && data.pointsAwarded <= 50)) &&
+        data.isValid is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTerminalQueue(data) {
+      return data.keys().hasAll([
+          'queueId',
+          'terminalId',
+          'routeId',
+          'vehicleId',
+          'bayNumber',
+          'positionInQueue',
+          'dispatchStatus',
+          'currentOccupancyStatus',
+          'currentPassengerCount',
+          'estimatedDispatchTime',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'queueId',
+          'terminalId',
+          'routeId',
+          'vehicleId',
+          'bayNumber',
+          'positionInQueue',
+          'dispatchStatus',
+          'currentOccupancyStatus',
+          'currentPassengerCount',
+          'estimatedDispatchTime',
+          'lastReporterId',
+          'updatedAt'
+        ]) &&
+        isValidId(data.queueId) &&
+        isValidId(data.terminalId) &&
+        isValidId(data.routeId) &&
+        isValidId(data.vehicleId) &&
+        data.bayNumber is int && data.bayNumber >= 1 && data.bayNumber <= 20 &&
+        data.positionInQueue is int && data.positionInQueue >= 1 && data.positionInQueue <= 50 &&
+        data.dispatchStatus in ['Waiting_In_Holding', 'Active_Boarding', 'Next_In_Line', 'Departed', 'Cancelled'] &&
+        data.currentOccupancyStatus in ['Maluwag', 'Kalahati', 'Puno'] &&
+        data.currentPassengerCount is int && data.currentPassengerCount >= 0 && data.currentPassengerCount <= 80 &&
+        data.estimatedDispatchTime is string && data.estimatedDispatchTime.size() >= 8 && data.estimatedDispatchTime.size() <= 40 &&
+        (!('lastReporterId' in data) || (data.lastReporterId is string && data.lastReporterId.size() <= 128)) &&
+        data.updatedAt is timestamp;
+    }
+
+    // 1. User Operational Profiles (Non-PII)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin() && existing().uid is string && existing().uid.size() <= 128;
+
+      allow create: if isSignedIn() &&
+        isValidId(uid) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == uid &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().role == 'Commuter' &&
+            incoming().approvalStatus == 'approved' &&
+            incoming().trustScore == 3.0 &&
+            incoming().dailyPointsEarned == 0
+          )
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(uid) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().role == existing().role &&
+            incoming().approvalStatus == existing().approvalStatus &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'favoriteRouteIds', 'favoriteStopIds', 'updatedAt']) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['dailyPointsEarned', 'dailyPointsDate', 'trustScore', 'updatedAt']) &&
+                incoming().trustScore <= existing().trustScore + 0.2
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(uid) && isAdmin();
+
+      // Pillar 6: Isolated PII Contact Subcollection
+      match /private/{docId} {
+        allow get: if isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin());
+        allow list: if false;
+        allow create: if isSignedIn() &&
+          isValidId(uid) &&
+          isValidId(docId) &&
+          docId == 'contact' &&
+          isOwner(uid) &&
+          isValidUserPrivateContact(incoming()) &&
+          incoming().uid == uid &&
+          incoming().updatedAt == request.time;
+        allow update: if isSignedIn() &&
+          isValidId(uid) &&
+          isValidId(docId) &&
+          docId == 'contact' &&
+          (isOwner(uid) || isAdmin()) &&
+          isValidUserPrivateContact(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(uid) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // 2. Staff Portal Access Requests (RBAC & Pending Approval Queue)
+    match /portal_access_requests/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin() && existing().status in ['pending', 'approved', 'rejected'];
+
+      allow create: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidPortalAccessRequest(incoming()) &&
+        incoming().uid == uid &&
+        incoming().status == 'pending' &&
+        !('reviewedBy' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isValidPortalAccessRequest(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'assignedTerminalId', 'updatedAt'])
+          ) ||
+          (
+            isOwner(uid) &&
+            existing().status == 'rejected' &&
+            incoming().status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['applicantName', 'requestedRole', 'assignedTerminalId', 'organization', 'notes', 'status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // 3. Crowdsourced & Dispatcher Occupancy Reports
+    match /occupancy_reports/{reportId} {
+      allow get: if isValidId(reportId) && existing().terminalId in ['term-bauan-pob', 'term-batangas-grand'];
+      allow list: if existing().terminalId in ['term-bauan-pob', 'term-batangas-grand'];
+
+      allow create: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        isValidOccupancyReport(incoming()) &&
+        incoming().reportId == reportId &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().reporterType == 'Passenger_Crowdsourced' ||
+          isDispatcherOrAdmin()
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        isValidOccupancyReport(incoming()) &&
+        incoming().reportId == existing().reportId &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().flaggedInaccurate != true &&
+            incoming().flaggedInaccurate == true &&
+            incoming().isValid == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['flaggedInaccurate', 'flaggedCount', 'isValid', 'isAnomaly', 'anomalyReason', 'reportWeight', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // 4. Live Terminal Bay Queues
+    match /terminal_queues/{queueId} {
+      allow get: if isValidId(queueId) && existing().terminalId in ['term-bauan-pob', 'term-batangas-grand'];
+      allow list: if existing().terminalId in ['term-bauan-pob', 'term-batangas-grand'];
+
+      allow create: if isVerifiedUser() &&
+        isValidId(queueId) &&
+        isValidTerminalQueue(incoming()) &&
+        incoming().queueId == queueId &&
+        incoming().updatedAt == request.time &&
+        isDispatcherOrAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(queueId) &&
+        isValidTerminalQueue(incoming()) &&
+        incoming().queueId == existing().queueId &&
+        incoming().updatedAt == request.time &&
+        (
+          isDispatcherOrAdmin() ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentOccupancyStatus', 'currentPassengerCount', 'lastReporterId', 'updatedAt']) &&
+            incoming().lastReporterId == request.auth.uid
+          )
+        );
+
+      allow delete: if isValidId(queueId) && isAdmin();
+    }
+
+    // 5. Startup Connection Probe
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+  }
+}

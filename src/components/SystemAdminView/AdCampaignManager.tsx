@@ -29,13 +29,26 @@ import {
   CheckCircle2,
   ArrowRight,
   ShieldCheck,
+  UserCheck,
+  UserX,
+  Clock,
 } from 'lucide-react';
 
 export const AdCampaignManager: React.FC = () => {
-  const { ads, terminals, routes, playChime, addMerchantVoucher } = useApp();
+  const {
+    ads,
+    terminals,
+    routes,
+    playChime,
+    addMerchantVoucher,
+    pendingPortalRequests,
+    reviewPortalAccessRequest,
+  } = useApp();
 
-  // Navigation tab inside the portal: 'campaigns' | 'revenue' | 'playbook'
-  const [portalSection, setPortalSection] = useState<'campaigns' | 'revenue' | 'playbook'>('campaigns');
+  // Navigation tab inside the portal: 'campaigns' | 'revenue' | 'playbook' | 'approvals'
+  const [portalSection, setPortalSection] = useState<'campaigns' | 'revenue' | 'playbook' | 'approvals'>('campaigns');
+  const [reviewingUid, setReviewingUid] = useState<string | null>(null);
+  const [terminalOverrideByUid, setTerminalOverrideByUid] = useState<Record<string, string>>({});
 
   const [activeFilter, setActiveFilter] = useState<'all' | 'verified' | 'free' | 'route' | 'terminal'>('all');
   const [showTerminalModal, setShowTerminalModal] = useState(false);
@@ -156,7 +169,7 @@ export const AdCampaignManager: React.FC = () => {
       </div>
 
       {/* Top Portal Navigation Tabs */}
-      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-4 gap-1.5">
         <button
           onClick={() => {
             playChime('click');
@@ -200,6 +213,26 @@ export const AdCampaignManager: React.FC = () => {
         >
           <MessageSquare className="w-4 h-4" />
           <span>Negotiation Script & Playbook</span>
+        </button>
+
+        <button
+          onClick={() => {
+            playChime('click');
+            setPortalSection('approvals');
+          }}
+          className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition cursor-pointer min-h-[42px] ${
+            portalSection === 'approvals'
+              ? 'bg-[#0A5A70] text-white shadow-xs'
+              : 'text-slate-600 hover:bg-cyan-50 hover:text-cyan-950'
+          }`}
+        >
+          <ShieldCheck className={`w-4 h-4 ${portalSection === 'approvals' ? 'text-[#19D3A2]' : 'text-[#0A5A70]'}`} />
+          <span>
+            Portal Approvals
+            {pendingPortalRequests.filter((r) => r.status === 'pending').length > 0
+              ? ` (${pendingPortalRequests.filter((r) => r.status === 'pending').length})`
+              : ''}
+          </span>
         </button>
       </div>
 
@@ -571,6 +604,133 @@ export const AdCampaignManager: React.FC = () => {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* SECTION 4: STAFF PORTAL ACCESS APPROVAL QUEUE */}
+      {portalSection === 'approvals' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-extrabold text-base text-cyan-950">
+                Staff Portal Access Requests
+              </h3>
+              <p className="text-xs text-slate-500">
+                Approve or decline operator access for Dispatchers, Co-op Managers, and LGU Analysts.
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[#EAF6F8] text-[#0A5A70] text-xs font-extrabold tabular-nums">
+              {pendingPortalRequests.filter((r) => r.status === 'pending').length} Pending
+            </span>
+          </div>
+
+          {pendingPortalRequests.length === 0 ? (
+            <div className="p-8 text-center space-y-2">
+              <ShieldCheck className="w-9 h-9 text-slate-300 mx-auto" />
+              <p className="text-sm font-bold text-slate-700">No portal access requests yet</p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Staff applicants who sign in at <span className="font-mono">/portal/login</span> and request
+                Dispatcher, Co-op Admin, or LGU Analyst access appear here for verification.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {pendingPortalRequests.map((req) => {
+                const selectedTermId = terminalOverrideByUid[req.uid] || req.assignedTerminalId || terminals[0]?.terminal_id || 'term-bauan-pob';
+                const termName = terminals.find((t) => t.terminal_id === selectedTermId)?.name || selectedTermId;
+                const isBusy = reviewingUid === req.uid;
+
+                return (
+                  <div key={req.uid} className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/80 transition">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-extrabold text-sm text-cyan-950">
+                          {req.applicantName || 'Staff Applicant'}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-cyan-50 text-[#0A5A70] border border-cyan-200 text-[10px] font-black uppercase">
+                          {req.requestedRole.replace('_', ' ')}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase inline-flex items-center gap-1 ${
+                            req.status === 'approved'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : req.status === 'rejected'
+                              ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                              : 'bg-amber-100 text-amber-900 border border-amber-200'
+                          }`}
+                        >
+                          <Clock className="w-3 h-3" />
+                          <span>{req.status}</span>
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-slate-600 font-medium">
+                        {req.organization || 'Batangas Transport Partner'} ·{' '}
+                        <span className="font-mono text-[11px] text-slate-500">ID: {req.uid.slice(0, 10)}</span>
+                      </p>
+
+                      {req.notes && (
+                        <p className="text-xs text-slate-500 italic">“{req.notes}”</p>
+                      )}
+
+                      <p className="text-[11px] text-slate-400">
+                        Terminal: <strong className="text-slate-600">{termName}</strong> · Requested{' '}
+                        {new Date(req.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <select
+                        value={selectedTermId}
+                        onChange={(e) =>
+                          setTerminalOverrideByUid((prev) => ({
+                            ...prev,
+                            [req.uid]: e.target.value,
+                          }))
+                        }
+                        aria-label={`Assigned terminal for ${req.applicantName}`}
+                        className="px-2.5 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                      >
+                        {terminals.map((t) => (
+                          <option key={t.terminal_id} value={t.terminal_id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        disabled={isBusy || req.status === 'rejected'}
+                        onClick={async () => {
+                          setReviewingUid(req.uid);
+                          await reviewPortalAccessRequest(req.uid, 'rejected', selectedTermId);
+                          setReviewingUid(null);
+                        }}
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition"
+                      >
+                        <UserX className="w-4 h-4" />
+                        <span>Decline</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy || req.status === 'approved'}
+                        onClick={async () => {
+                          setReviewingUid(req.uid);
+                          await reviewPortalAccessRequest(req.uid, 'approved', selectedTermId);
+                          setReviewingUid(null);
+                        }}
+                        className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0A5A70] hover:bg-[#08485A] text-white text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition shadow-xs"
+                      >
+                        <UserCheck className="w-4 h-4 text-[#19D3A2]" />
+                        <span>{req.status === 'approved' ? 'Approved' : 'Approve'}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

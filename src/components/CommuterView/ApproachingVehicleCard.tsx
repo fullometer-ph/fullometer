@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { OccupancyBadge } from '../Common/OccupancyBadge';
 import { LiveDispatchIndicator } from '../Common/LiveDispatchIndicator';
 import { computeTrafficAdjustedEta, formatLastUpdatedAgo } from '../../utils/trafficEngine';
+import { DECAY_THRESHOLD_MINUTES, formatRelativeMinutes } from '../../utils/trustConsensus';
 import {
   Clock,
   Sparkles,
@@ -24,6 +25,7 @@ interface ApproachingVehicleCardProps {
   currentTimeMs: number;
   updatedAgoText?: string;
   confidenceInfo?: RouteQueueComposite['confidenceScore'];
+  routeHasReports?: boolean;
   isClosest?: boolean;
   distanceToUserMeters?: number;
   etaToUserMinutes?: number;
@@ -68,6 +70,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
   currentTimeMs,
   updatedAgoText,
   confidenceInfo,
+  routeHasReports = false,
   isClosest = false,
   distanceToUserMeters,
   etaToUserMinutes,
@@ -107,30 +110,45 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
       (r) => r.queue_id === queueEntry.queue_id && !r.flagged_inaccurate
     );
     if (queueReports.length === 0) {
+      const emptyOrStagedText = routeHasReports
+        ? 'Staged in queue · Route reports active'
+        : `No active reports on ${route.route_code || 'this route'} right now — be the first to report`;
       return {
-        text: 'Estimated by schedule · 0 reports',
-        score: 0.62,
+        text: emptyOrStagedText,
+        score: routeHasReports ? 0.68 : 0.62,
         source: 'estimated' as const,
-        updatedAgoText: updatedAgoText || '3m ago',
+        updatedAgoText: updatedAgoText || 'Staged',
         reportCount: 0,
         confidenceLevel: 'low' as const,
         hasUnverifiedAnomaly: false,
+        isStale: false,
+        lastReportAgeMinutes: undefined,
       };
     }
     const latest = queueReports[0];
-    const diffSec = Math.max(0, Math.floor((currentTimeMs - new Date(latest.timestamp).getTime()) / 1000));
-    const ago = diffSec < 60 ? 'just now' : `${Math.floor(diffSec / 60)}m ago`;
+    const diffMs = Math.max(0, currentTimeMs - new Date(latest.timestamp).getTime());
+    const ageMins = Math.floor(diffMs / 60000);
+    const ago = formatRelativeMinutes(ageMins);
+    const isStaleReport = ageMins >= DECAY_THRESHOLD_MINUTES;
     return {
-      text: `${queueReports.length} report${queueReports.length === 1 ? '' : 's'} (${ago})`,
-      score: 0.78,
+      text: isStaleReport
+        ? `Last report ${ago} · Needs update`
+        : `Based on ${queueReports.length} recent commuter report${queueReports.length === 1 ? '' : 's'} · Updated ${ago}`,
+      score: isStaleReport ? 0.45 : 0.78,
       source: 'crowdsourced' as const,
       updatedAgoText: ago,
       reportCount: queueReports.length,
-      confidenceLevel: queueReports.length >= 2 ? ('high' as const) : ('medium' as const),
+      confidenceLevel: isStaleReport
+        ? ('low' as const)
+        : queueReports.length >= 2
+        ? ('high' as const)
+        : ('medium' as const),
       hasUnverifiedAnomaly: queueReports.some((r) => r.is_anomaly),
       anomalyNote: queueReports.find((r) => r.is_anomaly)?.anomaly_reason,
+      isStale: isStaleReport,
+      lastReportAgeMinutes: ageMins,
     };
-  }, [confidenceInfo, reports, queueEntry.queue_id, currentTimeMs, updatedAgoText]);
+  }, [confidenceInfo, reports, queueEntry.queue_id, route.route_code, routeHasReports, currentTimeMs, updatedAgoText]);
 
   const maxCap = vehicle?.max_passenger_capacity || 18;
   const paxCount = queueEntry.current_passenger_count;
@@ -196,14 +214,14 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
 
   return (
     <article
-      className={`rounded-2xl bg-white p-4 transition-all space-y-3 ${
+      className={`rounded-2xl bg-white p-4 sm:p-4.5 transition-all space-y-3 ${
         isBoarded
           ? 'border-2 border-emerald-600 shadow-sm ring-2 ring-emerald-100'
           : isBoarding
-          ? 'border-2 border-cyan-600 shadow-sm'
+          ? 'border-2 border-[#1597B3] shadow-sm'
           : isClosest
-          ? 'border-2 border-cyan-500/80 shadow-xs'
-          : 'border border-slate-200 hover:border-cyan-300'
+          ? 'border-2 border-cyan-500/70 shadow-xs'
+          : 'border border-slate-200/90 hover:border-[#1597B3]/60 shadow-2xs'
       }`}
     >
       {/* Top Row: Queue Order + Arrival/ETA + Plate Number + Occupancy Badge */}
@@ -308,9 +326,14 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
             status={queueEntry.current_occupancy_status}
             size={isBoarding ? 'lg' : 'md'}
             labelMode="luwag"
+            isStale={Boolean(cardConfidence.isStale)}
           />
-          <span className={`text-[11px] font-bold ${occInfo.textClass}`}>
-            {occInfo.detail}
+          <span
+            className={`text-[11px] font-bold ${
+              cardConfidence.isStale ? 'text-slate-500' : occInfo.textClass
+            }`}
+          >
+            {cardConfidence.isStale ? 'Last report >20m ago · Refresh' : occInfo.detail}
           </span>
         </div>
       </div>
@@ -359,20 +382,15 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
               />
             )}
             <span>
-              {cardConfidence.confidenceLevel === 'high'
-                ? 'High confidence'
-                : cardConfidence.confidenceLevel === 'medium'
-                ? 'Verified'
-                : cardConfidence.reportCount > 0
-                ? 'Low confidence'
-                : 'Estimated'}
-            </span>
-            <span className="text-slate-300" aria-hidden="true">
-              ·
-            </span>
-            <span className="text-slate-600">
-              {cardConfidence.reportCount} report{cardConfidence.reportCount === 1 ? '' : 's'} ·{' '}
-              {cardConfidence.updatedAgoText}
+              {cardConfidence.reportCount === 0
+                ? routeHasReports
+                  ? 'Staged next in bay · Queue schedule'
+                  : `No active reports on ${route.route_code || 'this route'} right now`
+                : cardConfidence.isStale
+                ? `Needs update · Last report ${cardConfidence.updatedAgoText}`
+                : `Based on ${cardConfidence.reportCount} recent report${
+                    cardConfidence.reportCount === 1 ? '' : 's'
+                  } · Updated ${cardConfidence.updatedAgoText}`}
             </span>
           </span>
 
@@ -421,7 +439,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
             <button
               type="button"
               onClick={() => handleQuickUpdate('Maluwag')}
-              className={`min-h-[44px] px-2 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer flex flex-col items-center justify-center leading-tight ${
+              className={`min-h-[44px] px-2 py-2 rounded-xl border text-xs font-extrabold transition active:scale-[0.98] cursor-pointer flex flex-col items-center justify-center leading-tight ${
                 queueEntry.current_occupancy_status === 'Maluwag'
                   ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
                   : 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
@@ -442,7 +460,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
             <button
               type="button"
               onClick={() => handleQuickUpdate('Kalahati')}
-              className={`min-h-[44px] px-2 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer flex flex-col items-center justify-center leading-tight ${
+              className={`min-h-[44px] px-2 py-2 rounded-xl border text-xs font-extrabold transition active:scale-[0.98] cursor-pointer flex flex-col items-center justify-center leading-tight ${
                 queueEntry.current_occupancy_status === 'Kalahati'
                   ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-xs'
                   : 'bg-amber-50 text-amber-950 border-amber-200 hover:bg-amber-100'
@@ -463,7 +481,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
             <button
               type="button"
               onClick={() => handleQuickUpdate('Puno')}
-              className={`min-h-[44px] px-2 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer flex flex-col items-center justify-center leading-tight ${
+              className={`min-h-[44px] px-2 py-2 rounded-xl border text-xs font-extrabold transition active:scale-[0.98] cursor-pointer flex flex-col items-center justify-center leading-tight ${
                 queueEntry.current_occupancy_status === 'Puno'
                   ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
                   : 'bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100'

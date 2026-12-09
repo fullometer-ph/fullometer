@@ -1,96 +1,101 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { UserRole } from '../../types';
-import { ROLE_ORDER, ROLE_ACCOUNTS_META } from '../../data/roleAccounts';
+import { ROLE_ACCOUNTS_META } from '../../data/roleAccounts';
 import {
   X,
-  User as UserIcon,
-  ClipboardCheck,
-  Building2,
-  BarChart3,
-  ShieldCheck,
-  Zap,
-  KeyRound,
   Mail,
+  KeyRound,
+  User as UserIcon,
   AlertCircle,
-  Unlock,
-  LogOut,
   CheckCircle2,
-  MapPin,
-  ChevronDown,
-  ChevronUp,
+  Loader2,
   Eye,
   EyeOff,
+  ShieldCheck,
+  Building2,
 } from 'lucide-react';
-
-const ROLE_ICONS: Record<UserRole, React.ReactNode> = {
-  Commuter: <UserIcon className="w-4 h-4 shrink-0" />,
-  Dispatcher: <ClipboardCheck className="w-4 h-4 shrink-0" />,
-  Coop_Admin: <Building2 className="w-4 h-4 shrink-0" />,
-  LGU_Analyst: <BarChart3 className="w-4 h-4 shrink-0" />,
-  System_Admin: <ShieldCheck className="w-4 h-4 shrink-0" />,
-};
 
 export const RoleLoginModal: React.FC = () => {
   const {
     isLoginModalOpen,
-    loginModalRole,
     closeLoginModal,
     authSession,
-    devBypassEnabled,
-    setDevBypassEnabled,
-    signInWithCredentials,
-    quickDemoSignIn,
+    signInWithGoogle,
+    signInWithEmailPassword,
+    registerWithEmailPassword,
+    sendPasswordResetAction,
+    sendVerificationEmailAction,
     signOut,
-    switchRole,
+    navigateTo,
+    openSettingsModal,
   } = useApp();
 
-  const [selectedRole, setSelectedRole] = useState<UserRole>(loginModalRole);
-  const [identifier, setIdentifier] = useState('');
-  const [secret, setSecret] = useState('');
-  const [showSecret, setShowSecret] = useState(false);
-  const [showCredentialsForm, setShowCredentialsForm] = useState(true);
-  const [errorText, setErrorText] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; isError: boolean } | null>(null);
 
   useEffect(() => {
     if (isLoginModalOpen) {
-      setSelectedRole(loginModalRole);
-      const meta = ROLE_ACCOUNTS_META[loginModalRole];
-      setIdentifier(meta.sampleEmail);
-      setSecret(meta.samplePin);
-      setShowSecret(false);
-      setShowCredentialsForm(true);
-      setErrorText(null);
+      setFeedback(null);
+      setBusy(false);
+      setPassword('');
     }
-  }, [isLoginModalOpen, loginModalRole]);
+  }, [isLoginModalOpen]);
 
   if (!isLoginModalOpen) return null;
 
-  const activeMeta = ROLE_ACCOUNTS_META[selectedRole];
-
-  const handleSelectRole = (role: UserRole) => {
-    setSelectedRole(role);
-    const meta = ROLE_ACCOUNTS_META[role];
-    setIdentifier(meta.sampleEmail);
-    setSecret(meta.samplePin);
-    setErrorText(null);
-  };
-
-  const handleFillSampleCredentials = () => {
-    setIdentifier(activeMeta.sampleEmail);
-    setSecret(activeMeta.samplePin);
-    setShowCredentialsForm(true);
-    setErrorText(null);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = signInWithCredentials(selectedRole, identifier, secret);
+  const handleGoogleSignIn = async () => {
+    setBusy(true);
+    setFeedback(null);
+    const res = await signInWithGoogle();
+    setBusy(false);
     if (!res.success) {
-      setErrorText(res.message);
-    } else {
-      setErrorText(null);
+      setFeedback({ text: res.message, isError: true });
     }
+  };
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !password) {
+      setFeedback({ text: 'Please enter both your email and password.', isError: true });
+      return;
+    }
+    setBusy(true);
+    setFeedback(null);
+
+    if (authMode === 'signup') {
+      if (!fullName.trim()) {
+        setBusy(false);
+        setFeedback({ text: 'Please enter your name so fellow commuters recognize your reports.', isError: true });
+        return;
+      }
+      const res = await registerWithEmailPassword({
+        email,
+        password,
+        fullName,
+      });
+      setBusy(false);
+      if (!res.success) {
+        setFeedback({ text: res.message, isError: true });
+      }
+    } else {
+      const res = await signInWithEmailPassword(email, password);
+      setBusy(false);
+      if (!res.success) {
+        setFeedback({ text: res.message, isError: true });
+      }
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setBusy(true);
+    const res = await sendPasswordResetAction(email);
+    setBusy(false);
+    setFeedback({ text: res.message, isError: !res.success });
   };
 
   return (
@@ -98,32 +103,27 @@ export const RoleLoginModal: React.FC = () => {
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="role-login-modal-title"
+      aria-labelledby="commuter-auth-title"
       onClick={closeLoginModal}
     >
       <div
-        className="w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-cyan-200/80 overflow-hidden max-h-[92dvh] flex flex-col"
+        className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-cyan-200/80 overflow-hidden max-h-[92dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="bg-gradient-to-r from-cyan-700 via-cyan-600 to-cyan-800 text-white px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-3 shrink-0">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-[#0A5A70] via-[#1597B3] to-[#0A5A70] text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <img
-              src="/favicon.ico"
+              src={`${import.meta.env.BASE_URL}favicon.ico`}
               alt="FullOMeter"
-              className="h-9 w-9 sm:h-10 sm:w-10 object-contain rounded-xl shrink-0 ring-1 ring-white/20 shadow-xs"
+              className="h-9 w-9 object-contain rounded-xl shrink-0 ring-1 ring-white/20"
             />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id="role-login-modal-title" className="text-base sm:text-lg font-black tracking-tight">
-                  Sign In / Switch Role
-                </h2>
-                <span className="px-2 py-0.5 rounded-md bg-cyan-950/50 border border-cyan-300/40 text-[10px] font-black uppercase tracking-wider text-cyan-100">
-                  DEMO AUTH
-                </span>
-              </div>
-              <p className="text-[11px] sm:text-xs text-cyan-100 mt-0.5 leading-snug">
-                Commuters browse free without login. Pick a portal role to sign in or test.
+              <h2 id="commuter-auth-title" className="text-base sm:text-lg font-black tracking-tight">
+                {authSession ? 'Account & Verification' : 'Sign In to FullOMeter'}
+              </h2>
+              <p className="text-[11px] text-cyan-100 leading-snug">
+                Save favorite stops, submit verified seat reports &amp; earn Trust Points
               </p>
             </div>
           </div>
@@ -132,291 +132,266 @@ export const RoleLoginModal: React.FC = () => {
             type="button"
             onClick={closeLoginModal}
             aria-label="Close sign-in modal"
-            className="w-11 h-11 rounded-xl bg-cyan-900/50 hover:bg-cyan-900 text-white flex items-center justify-center transition cursor-pointer shrink-0 border border-cyan-400/30"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-black/20 hover:bg-black/35 text-white flex items-center justify-center transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-5">
-          {/* Active Session Notice */}
-          {authSession && (
-            <div className="p-3 rounded-2xl bg-cyan-50 border border-cyan-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <div className="min-w-0">
-                  <p className="font-bold text-cyan-950 break-words leading-snug">
-                    Signed in as {authSession.fullName}
-                  </p>
-                  <p className="text-[11px] text-cyan-800">
-                    Active role: <strong>{ROLE_ACCOUNTS_META[authSession.role].shortLabel}</strong> • Demo Mode
-                  </p>
+        {/* Body */}
+        <div className="p-5 overflow-y-auto no-scrollbar space-y-4">
+          {authSession && !authSession.isDemoMode ? (
+            <div className="space-y-4">
+              <div className="p-4 rounded-2xl bg-[#EAF6F8] border border-cyan-200 space-y-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="font-black text-[#0A5A70] text-sm">{authSession.fullName}</span>
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  signOut();
-                  closeLoginModal();
-                }}
-                className="px-3 py-2 min-h-[40px] rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 transition"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Sign Out</span>
-              </button>
-            </div>
-          )}
-
-          {/* Step 1: Balanced 5-Role Selector + Dynamic Corridor Scope Preview */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
-                1. Choose Account Role
-              </label>
-              <span className="text-[10px] font-semibold text-cyan-800">
-                5 Portal Roles
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              {ROLE_ORDER.map((role, index) => {
-                const meta = ROLE_ACCOUNTS_META[role];
-                const isSelected = selectedRole === role;
-                const isAdminRow = index === 4;
-                return (
-                  <button
-                    key={role}
-                    type="button"
-                    onClick={() => handleSelectRole(role)}
-                    className={`px-3 py-2.5 rounded-xl border flex sm:flex-col items-center gap-2 sm:gap-1.5 transition cursor-pointer min-h-[46px] ${
-                      isAdminRow
-                        ? 'col-span-2 sm:col-span-1 justify-center'
-                        : 'justify-start sm:justify-center'
-                    } ${
-                      isSelected
-                        ? 'bg-cyan-600 text-white border-cyan-700 shadow-sm ring-2 ring-cyan-300'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-cyan-50 hover:text-cyan-950 hover:border-cyan-200'
-                    }`}
-                  >
-                    <span className={isSelected ? 'text-cyan-100' : 'text-cyan-700'}>
-                      {ROLE_ICONS[role]}
-                    </span>
-                    <span className="text-xs font-extrabold leading-tight">
-                      {meta.shortLabel}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Dynamic Role Summary Box */}
-            <div className="p-3.5 rounded-2xl bg-cyan-50/90 border border-cyan-200 text-xs text-cyan-950 space-y-2 transition-all">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-black text-sm text-cyan-950">{activeMeta.portalName}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-cyan-700 text-white text-[10px] font-black uppercase tracking-wide">
-                    {activeMeta.roleBadge}
-                  </span>
-                </div>
-                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-cyan-200 text-cyan-800">
-                  {activeMeta.sampleStaffCode}
-                </span>
-              </div>
-
-              <p className="text-[11px] sm:text-xs text-cyan-900 leading-relaxed">
-                {activeMeta.description}
-              </p>
-
-              <div className="pt-1.5 border-t border-cyan-200/80 flex items-start gap-1.5 text-[11px] font-semibold text-cyan-900">
-                <MapPin className="w-3.5 h-3.5 text-cyan-700 shrink-0 mt-0.5" />
-                <span className="leading-snug">{activeMeta.corridorScope}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Step 2: One-Click Quick Demo Sign-In (Zero Truncation) */}
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                Quick Demo Sign-In (1-Tap)
-              </span>
-              <span className="text-[10px] font-semibold text-slate-500">
-                {activeMeta.sampleFullName} • PIN {activeMeta.samplePin}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => quickDemoSignIn(selectedRole)}
-              className="w-full py-3 px-4 min-h-[48px] rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition cursor-pointer text-center leading-snug whitespace-normal"
-            >
-              <Zap className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>
-                Quick Demo Sign-In: {activeMeta.sampleShortName} ({activeMeta.shortLabel})
-              </span>
-            </button>
-
-            {/* Balanced 5-role instant 1-tap grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-0.5">
-              {ROLE_ORDER.map((role, index) => {
-                const meta = ROLE_ACCOUNTS_META[role];
-                const isFifth = index === 4;
-                const isSelected = selectedRole === role;
-                return (
-                  <button
-                    key={role}
-                    type="button"
-                    onClick={() => quickDemoSignIn(role)}
-                    className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold transition cursor-pointer min-h-[40px] flex items-center justify-center text-center ${
-                      isFifth ? 'col-span-2 sm:col-span-1' : ''
-                    } ${
-                      isSelected
-                        ? 'bg-cyan-50 text-cyan-950 border-cyan-300 hover:bg-cyan-100'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-cyan-50 hover:text-cyan-950 hover:border-cyan-300'
-                    }`}
-                  >
-                    1-Tap {meta.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Step 3: Standard Email / ID + PIN Sign-In Section (Generous Vertical Spacing) */}
-          <div className="mt-1 pt-5 border-t border-slate-200 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setShowCredentialsForm((prev) => !prev)}
-                aria-expanded={showCredentialsForm}
-                className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-700 hover:text-cyan-800 cursor-pointer py-1"
-              >
-                <span>Or Sign In With Credentials</span>
-                {showCredentialsForm ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleFillSampleCredentials}
-                className="px-2.5 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-[11px] font-bold cursor-pointer transition min-h-[34px]"
-              >
-                Fill Sample Credentials
-              </button>
-            </div>
-
-            {showCredentialsForm && (
-              <form onSubmit={handleSubmit} className="space-y-3 bg-slate-50/75 p-3.5 rounded-2xl border border-slate-200/90">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Email or Staff ID
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder={activeMeta.sampleEmail}
-                        className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-600"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Password or Demo PIN
-                    </label>
-                    <div className="relative">
-                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type={showSecret ? 'text' : 'password'}
-                        value={secret}
-                        onChange={(e) => setSecret(e.target.value)}
-                        placeholder={`PIN: ${activeMeta.samplePin}`}
-                        className="w-full pl-9 pr-10 py-2.5 min-h-[44px] rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-600"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecret((prev) => !prev)}
-                        aria-label={showSecret ? 'Hide PIN' : 'Show PIN'}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
-                      >
-                        {showSecret ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Sample: <span className="font-mono font-bold text-slate-800 break-all">{activeMeta.sampleEmail}</span> or{' '}
-                  <span className="font-mono font-bold text-slate-800">{activeMeta.sampleStaffCode}</span> • PIN{' '}
-                  <span className="font-mono font-bold text-slate-800">{activeMeta.samplePin}</span>
+                <p className="text-slate-600">
+                  {authSession.email || authSession.phoneNumber} ·{' '}
+                  <strong>{ROLE_ACCOUNTS_META[authSession.approvedRole].shortLabel}</strong>
                 </p>
 
-                {errorText && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                    <span>{errorText}</span>
+                {!authSession.emailVerified && authSession.provider === 'password' && (
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-2">
+                    <p className="font-semibold">
+                      Email not verified yet. Check your inbox to unlock verified reporting.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await sendVerificationEmailAction();
+                        setFeedback({ text: res.message, isError: !res.success });
+                      }}
+                      className="px-3 py-1.5 min-h-[36px] rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] cursor-pointer transition"
+                    >
+                      Resend Verification Email
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeLoginModal();
+                    openSettingsModal();
+                  }}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer transition"
+                >
+                  Profile Settings
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut();
+                    closeLoginModal();
+                  }}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold cursor-pointer transition"
+                >
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Google Sign-In Primary CTA */}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleGoogleSignIn}
+                className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-900 font-extrabold text-sm flex items-center justify-center gap-2.5 shadow-xs transition cursor-pointer disabled:opacity-60"
+              >
+                {busy ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#0A5A70]" />
+                ) : (
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.23 1.16-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.03 21.16 7.21 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.02 14.01c-.25-.73-.39-1.51-.39-2.31s.14-1.58.39-2.31V6.25H1.01A11.98 11.98 0 0 0 0 11.7c0 1.94.46 3.77 1.01 5.45l4.01-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.84 1.01 6.95l4.01 3.14C6 6.94 8.75 4.75 12 4.75Z"
+                    />
+                  </svg>
+                )}
+                <span>Continue with Google</span>
+              </button>
+
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-slate-200" />
+                <span className="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  or email &amp; password
+                </span>
+                <div className="flex-grow border-t border-slate-200" />
+              </div>
+
+              {/* Sign In / Create Account Switcher */}
+              <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('signin');
+                    setFeedback(null);
+                  }}
+                  className={`min-h-[40px] rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                    authMode === 'signin' ? 'bg-white text-[#0A5A70] shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('signup');
+                    setFeedback(null);
+                  }}
+                  className={`min-h-[40px] rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                    authMode === 'signup' ? 'bg-white text-[#0A5A70] shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  Create Account
+                </button>
+              </div>
+
+              <form onSubmit={handleEmailSubmit} className="space-y-3">
+                {authMode === 'signup' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Full Name
+                    </label>
+                    <div className="relative">
+                      <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Maria Teresa D."
+                        className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1597B3]"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="commuter@example.com"
+                      className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1597B3]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-bold text-slate-700">Password</label>
+                    {authMode === 'signin' && (
+                      <button
+                        type="button"
+                        onClick={handleForgotPassword}
+                        className="text-[11px] font-bold text-[#0A5A70] hover:underline cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Minimum 6 characters"
+                      className="w-full pl-9 pr-11 py-2.5 min-h-[44px] rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1597B3]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((p) => !p)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {feedback && (
+                  <div
+                    className={`p-3 rounded-xl text-xs font-semibold flex items-start gap-2 border ${
+                      feedback.isError
+                        ? 'bg-rose-50 border-rose-200 text-rose-800'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{feedback.text}</span>
                   </div>
                 )}
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 px-4 min-h-[44px] rounded-xl bg-cyan-800 hover:bg-cyan-900 text-white font-black text-xs sm:text-sm transition cursor-pointer shadow-xs"
+                  disabled={busy}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#0A5A70] hover:bg-[#08485a] text-white font-black text-xs sm:text-sm transition cursor-pointer shadow-sm disabled:opacity-60"
                 >
-                  Sign In as {activeMeta.shortLabel}
+                  {busy
+                    ? 'Please wait...'
+                    : authMode === 'signup'
+                    ? 'Create Commuter Account'
+                    : 'Sign In with Email'}
                 </button>
               </form>
-            )}
-          </div>
 
-          {/* Developer Bypass Toggle & Guest Commuter Footer */}
-          <div className="pt-3 border-t border-slate-200 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <Unlock className={`w-4 h-4 shrink-0 ${devBypassEnabled ? 'text-emerald-600' : 'text-slate-400'}`} />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800">Developer Bypass Mode</p>
-                  <p className="text-[10px] text-slate-500 leading-snug">
-                    Skip login prompts across Dispatcher, Co-op, Analytics &amp; Admin portals
-                  </p>
-                </div>
+              <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={closeLoginModal}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#EAF6F8] hover:bg-cyan-100 text-[#0A5A70] text-xs font-bold transition cursor-pointer"
+                >
+                  Continue Browsing as Guest (No Login Required)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeLoginModal();
+                    navigateTo('/portal/login', 'Dispatcher');
+                  }}
+                  className="w-full min-h-[40px] px-3 py-1.5 rounded-xl text-slate-500 hover:text-[#0A5A70] hover:bg-slate-50 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <Building2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Terminal Dispatcher / Co-op / LGU Staff? Go to Operator Portal</span>
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setDevBypassEnabled(!devBypassEnabled)}
-                className={`px-3 py-2 min-h-[40px] rounded-xl text-xs font-black border transition cursor-pointer shrink-0 ${
-                  devBypassEnabled
-                    ? 'bg-emerald-600 text-white border-emerald-700'
-                    : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-cyan-50 hover:text-cyan-950'
-                }`}
-              >
-                {devBypassEnabled ? 'Bypass: ON' : 'Enable Bypass'}
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                switchRole('Commuter');
-                closeLoginModal();
-              }}
-              className="w-full py-2 px-3 min-h-[40px] rounded-xl bg-cyan-50/70 hover:bg-cyan-100 text-cyan-900 border border-cyan-200/80 text-[11px] font-bold transition cursor-pointer text-center"
-            >
-              Continue as Guest Commuter (No Login Required)
-            </button>
-          </div>
+              <p className="text-[10px] text-slate-400 text-center flex items-center justify-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Persistent encrypted Firebase session · Zero spam</span>
+              </p>
+            </>
+          )}
         </div>
       </div>
     </div>
   );
 };
-

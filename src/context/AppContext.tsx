@@ -1,8 +1,45 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import confetti from 'canvas-confetti';
+import { onAuthStateChanged } from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  OperationType,
+  handleFirestoreError,
+  mapFirebaseAuthError,
+  signInWithGooglePopup,
+  signInWithEmail,
+  signUpWithEmail,
+  resendVerificationEmail,
+  requestPasswordReset,
+  updateFirebaseDisplayName,
+  startPhoneOtpSignIn,
+  normalizePhPhoneNumber,
+  signOutFirebase,
+  ConfirmationResult,
+  FirebaseUser,
+} from '../firebase';
 import {
   User,
   UserRole,
+  ApprovalStatus,
+  PortalAccessRequest,
+  ToastNotification,
+  ToastVariant,
   Terminal,
   Transport_Coop,
   Route,
@@ -59,32 +96,141 @@ import {
   saveTrafficSnapshots,
 } from '../utils/trafficEngine';
 
-const AUTH_SESSION_STORAGE_KEY = 'fullometer_auth_session_v1';
-const DEV_BYPASS_STORAGE_KEY = 'fullometer_dev_bypass_v1';
+const PITCH_MODE_STORAGE_KEY = 'fullometer_pitch_mode_v1';
 const FAV_ROUTES_STORAGE_KEY = 'fullometer_fav_routes_v1';
 const FAV_STOPS_STORAGE_KEY = 'fullometer_fav_stops_v1';
 const ACTIVE_RIDE_STORAGE_KEY = 'fullometer_active_ride_v1';
 
+const BOOTSTRAPPED_ADMIN_EMAIL = 'pamadiaaa1@gmail.com';
+
+function todayDateKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getAppBasePath(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
+function getPathFromLocation(): '/' | '/portal/login' {
+  if (typeof window === 'undefined') return '/';
+  const base = getAppBasePath();
+  const pathname = window.location.pathname;
+  const relativePath =
+    base !== '/' && pathname.startsWith(base) ? `/${pathname.slice(base.length)}` : pathname;
+  const search = new URLSearchParams(window.location.search);
+  const hash = window.location.hash;
+  if (
+    relativePath.startsWith('/portal/login') ||
+    pathname.endsWith('/portal/login') ||
+    search.get('portal') === 'login' ||
+    hash.includes('portal/login')
+  ) {
+    return '/portal/login';
+  }
+  return '/';
+}
+
+function timestampToIso(val: unknown): string {
+  if (!val) return new Date().toISOString();
+  if (val instanceof Timestamp) return val.toDate().toISOString();
+  if (typeof (val as { toDate?: () => Date })?.toDate === 'function') {
+    return (val as { toDate: () => Date }).toDate().toISOString();
+  }
+  if (typeof val === 'string') return val;
+  return new Date().toISOString();
+}
+
 interface AppContextType {
-  // Current session & role
+  // Auth Readiness & Real Firebase Authentication
+  authReady: boolean;
+  firebaseUser: FirebaseUser | null;
   currentUser: User;
   authSession: AuthSession | null;
+  portalAccessRequest: PortalAccessRequest | null;
+  pendingPortalRequests: PortalAccessRequest[];
+  pitchModeEnabled: boolean;
+  setPitchModeEnabled: (enabled: boolean) => void;
   devBypassEnabled: boolean;
   setDevBypassEnabled: (enabled: boolean) => void;
   isLoginModalOpen: boolean;
   loginModalRole: UserRole;
   openLoginModal: (preferredRole?: UserRole) => void;
   closeLoginModal: () => void;
+  isSettingsModalOpen: boolean;
+  openSettingsModal: () => void;
+  closeSettingsModal: () => void;
   isAuthenticatedForRole: (role: UserRole) => boolean;
   requestRoleSwitch: (role: UserRole) => void;
+
+  // Real Auth Methods
+  signInWithGoogle: (
+    requestedStaffRole?: Exclude<UserRole, 'Commuter'>
+  ) => Promise<{ success: boolean; message: string; pendingApproval?: boolean }>;
+  signInWithEmailPassword: (
+    email: string,
+    password: string
+  ) => Promise<{ success: boolean; message: string }>;
+  registerWithEmailPassword: (params: {
+    email: string;
+    password: string;
+    fullName: string;
+  }) => Promise<{ success: boolean; message: string }>;
+  sendVerificationEmailAction: () => Promise<{ success: boolean; message: string }>;
+  sendPasswordResetAction: (email: string) => Promise<{ success: boolean; message: string }>;
+  sendDispatcherOtp: (
+    phoneNumber: string,
+    recaptchaContainerId: string
+  ) => Promise<{ success: boolean; confirmation?: ConfirmationResult; message: string }>;
+  verifyDispatcherOtp: (params: {
+    confirmation: ConfirmationResult;
+    code: string;
+    fullName?: string;
+    assignedTerminalId?: string;
+  }) => Promise<{ success: boolean; message: string }>;
+  submitPortalAccessRequest: (params: {
+    requestedRole: Exclude<UserRole, 'Commuter'>;
+    organization: string;
+    assignedTerminalId: string;
+    notes?: string;
+    applicantName?: string;
+  }) => Promise<{ success: boolean; message: string }>;
+  reviewPortalAccessRequest: (
+    uid: string,
+    decision: 'approved' | 'rejected',
+    assignedTerminalId?: string
+  ) => Promise<{ success: boolean; message: string }>;
+  updateProfileDisplayName: (displayName: string) => Promise<{ success: boolean; message: string }>;
+
+  // Legacy / Pitch Mode Demo helpers
   signInWithCredentials: (
     role: UserRole,
     identifier: string,
     secret: string
   ) => { success: boolean; message: string };
   quickDemoSignIn: (role: UserRole) => void;
-  signOut: () => void;
+  signOut: () => Promise<void>;
   switchRole: (role: UserRole) => void;
+
+  // Navigation & Routing (/ vs /portal/login)
+  currentPath: '/' | '/portal/login';
+  portalPreferredRole: Exclude<UserRole, 'Commuter'>;
+  navigateTo: (path: '/' | '/portal/login', preferredRole?: Exclude<UserRole, 'Commuter'>) => void;
+
+  // Global Toast & Haptics + Loading & Search
+  toasts: ToastNotification[];
+  pushToast: (message: string, variant?: ToastVariant, title?: string) => void;
+  dismissToast: (id: string) => void;
+  triggerHaptic: (durationMs?: number) => void;
+  isHydratingRoutes: boolean;
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  isSearchSheetOpen: boolean;
+  setIsSearchSheetOpen: (open: boolean) => void;
+  isQuickReportSheetOpen: boolean;
+  setIsQuickReportSheetOpen: (open: boolean) => void;
+
+  // Terminal & Favorites
   selectedTerminalId: string;
   setSelectedTerminalId: (id: string) => void;
   activeTerminal: Terminal;
@@ -117,20 +263,20 @@ interface AppContextType {
   setIsSimulatedInTerminal: (val: boolean) => void;
   distanceToTerminalMeters: number;
   isInsideTerminalGeofence: boolean;
-  rateLimitMap: Record<string, number>; // routeId or vehicleId -> timestamp of last report
+  rateLimitMap: Record<string, number>;
   dailyPointsEarned: number;
   dailyPointsCap: number;
   submitOccupancyReport: (
     routeId: string,
     occupancy: OccupancyStatus,
     passengerCount?: number
-  ) => { success: boolean; message: string; isAnomaly?: boolean; pointsAwarded?: number };
+  ) => { success: boolean; message: string; isAnomaly?: boolean; pointsAwarded?: number; requiresAuth?: boolean };
   submitVehicleOccupancyReport: (params: {
     queueId: string;
     occupancy: OccupancyStatus;
     passengerCount?: number;
     fromActiveRide?: boolean;
-  }) => { success: boolean; message: string; isAnomaly?: boolean; pointsAwarded?: number };
+  }) => { success: boolean; message: string; isAnomaly?: boolean; pointsAwarded?: number; requiresAuth?: boolean };
   activeRide: ActiveRideSession | null;
   rideReleaseNotice: string | null;
   dismissRideReleaseNotice: () => void;
@@ -139,7 +285,7 @@ interface AppContextType {
   submitActiveRideOccupancy: (
     occupancy: OccupancyStatus,
     passengerCount?: number
-  ) => { success: boolean; message: string; isAnomaly?: boolean; pointsAwarded?: number };
+  ) => { success: boolean; message: string; isAnomaly?: boolean; pointsAwarded?: number; requiresAuth?: boolean };
   setSimulatedTrustScore: (score: number) => void;
   flagInaccurateReport: (reportId?: string) => { success: boolean; message: string };
   simulateTripperReport: (routeId?: string) => { success: boolean; message: string };
@@ -161,7 +307,7 @@ interface AppContextType {
   // Computed & Composites
   routeComposites: RouteQueueComposite[];
 
-  // Persistent UI Navigation State (preserved across role & view switches)
+  // Persistent UI Navigation State
   commuterViewMode: 'list' | 'map';
   setCommuterViewMode: (mode: 'list' | 'map') => void;
   selectedMapBay: number | null;
@@ -205,7 +351,12 @@ interface AppContextType {
   recordAdClick: (campaignId: string) => void;
   claimedVouchers: string[];
   claimVoucher: (campaignId: string) => void;
-  addMerchantVoucher: (newVoucher: Omit<Ad_Campaign, 'campaign_id' | 'click_count' | 'impression_count' | 'is_active' | 'redemption_count'>) => Ad_Campaign;
+  addMerchantVoucher: (
+    newVoucher: Omit<
+      Ad_Campaign,
+      'campaign_id' | 'click_count' | 'impression_count' | 'is_active' | 'redemption_count'
+    >
+  ) => Ad_Campaign;
 
   // Sound feedback helper
   playChime: (type?: 'dispatch' | 'report' | 'bell' | 'click') => void;
@@ -213,49 +364,49 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | null>(null);
 
-// Cooldown & consensus rules imported from ../utils/trustConsensus
-
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [terminals] = useState<Terminal[]>(INITIAL_TERMINALS);
   const [coops] = useState<Transport_Coop[]>(INITIAL_COOPS);
   const [routes] = useState<Route[]>(INITIAL_ROUTES);
   const [vehicles] = useState<Vehicle[]>(INITIAL_VEHICLES);
-  const [queues, setQueues] = useState<Queue_Entry[]>(INITIAL_QUEUES);
-  const [reports, setReports] = useState<Occupancy_Report[]>(INITIAL_REPORTS);
+  const [localQueues, setLocalQueues] = useState<Queue_Entry[]>(INITIAL_QUEUES);
+  const [firestoreQueues, setFirestoreQueues] = useState<Record<string, Partial<Queue_Entry>>>({});
+  const [localReports, setLocalReports] = useState<Occupancy_Report[]>(INITIAL_REPORTS);
+  const [firestoreReports, setFirestoreReports] = useState<Occupancy_Report[]>([]);
   const [ads, setAds] = useState<Ad_Campaign[]>(INITIAL_ADS);
 
-  // Users, Session & Active Role
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
-  const [authSession, setAuthSession] = useState<AuthSession | null>(() => {
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [portalAccessRequest, setPortalAccessRequest] = useState<PortalAccessRequest | null>(null);
+  const [pendingPortalRequests, setPendingPortalRequests] = useState<PortalAccessRequest[]>([]);
+
+  // Subtle Demo / Pitch Mode (OFF by default)
+  const [pitchModeEnabled, setPitchModeEnabledState] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
-      if (saved) return JSON.parse(saved) as AuthSession;
-    } catch {
-      // ignore storage errors
-    }
-    return null;
-  });
-  const [devBypassEnabled, setDevBypassEnabledState] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(DEV_BYPASS_STORAGE_KEY) === 'true';
+      return localStorage.getItem(PITCH_MODE_STORAGE_KEY) === 'true';
     } catch {
       return false;
     }
   });
-  const [currentUserRole, setCurrentUserRole] = useState<UserRole>(() => {
-    try {
-      const saved = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as AuthSession;
-        return parsed.role || 'Commuter';
-      }
-    } catch {
-      // ignore
-    }
-    return 'Commuter';
-  });
+
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>('Commuter');
+  const [currentPath, setCurrentPath] = useState<'/' | '/portal/login'>(getPathFromLocation);
+  const [portalPreferredRole, setPortalPreferredRole] =
+    useState<Exclude<UserRole, 'Commuter'>>('Dispatcher');
+
   const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false);
   const [loginModalRole, setLoginModalRole] = useState<UserRole>('Commuter');
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
+
+  // Toasts & Mobile UI sheets
+  const [toasts, setToasts] = useState<ToastNotification[]>([]);
+  const [isHydratingRoutes, setIsHydratingRoutes] = useState<boolean>(true);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isSearchSheetOpen, setIsSearchSheetOpen] = useState<boolean>(false);
+  const [isQuickReportSheetOpen, setIsQuickReportSheetOpen] = useState<boolean>(false);
+
   const [favoriteRouteIds, setFavoriteRouteIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem(FAV_ROUTES_STORAGE_KEY);
@@ -263,7 +414,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       // ignore
     }
-    return ['route-bauan-grand-modern'];
+    return [];
   });
   const [favoriteStopIds, setFavoriteStopIds] = useState<string[]>(() => {
     try {
@@ -272,15 +423,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       // ignore
     }
-    return ['bauan-plaza', 'bolbok'];
+    return [];
   });
-  const [selectedTerminalId, setSelectedTerminalId] = useState<string>('term-bauan-pob');
+  const [selectedTerminalId, setSelectedTerminalIdState] = useState<string>('term-bauan-pob');
 
-  // Dispatcher Console State (Defaults to Bay 1: Bauan to Batangas City Grand Terminal)
   const [activeBayNumber, setActiveBayNumber] = useState<number>(1);
   const [isEmergencyPaused, setIsEmergencyPaused] = useState<boolean>(false);
 
-  // Commuter Location State (Defaults to Bauan Municipal PUV Terminal, Bauan, Batangas)
   const [isSimulatedInTerminal, setIsSimulatedInTerminalState] = useState<boolean>(true);
   const [locationSource, setLocationSource] = useState<'simulated' | 'gps' | 'preset'>('simulated');
   const [locationLabel, setLocationLabel] = useState<string>('Bauan Plaza Municipal Terminal');
@@ -292,24 +441,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [currentTimeMs, setCurrentTimeMs] = useState<number>(() => Date.now());
 
-  // Rate Limiting (5 mins per route/bay & per vehicle) + Daily Point Cap
   const [rateLimitMap, setRateLimitMap] = useState<Record<string, number>>({});
   const [dailyPointsEarned, setDailyPointsEarned] = useState<number>(0);
 
-  // Active Boarding & Live Ride Session State
   const [activeRide, setActiveRide] = useState<ActiveRideSession | null>(() => {
     try {
       const saved = localStorage.getItem(ACTIVE_RIDE_STORAGE_KEY);
       if (saved) return JSON.parse(saved) as ActiveRideSession;
     } catch {
-      // ignore storage errors
+      // ignore
     }
     return null;
   });
   const [rideReleaseNotice, setRideReleaseNotice] = useState<string | null>(null);
   const [rideObservedActiveOrDeparted, setRideObservedActiveOrDeparted] = useState<boolean>(false);
 
-  // SMS Shortcode Telemetry log
   const [smsMessages, setSmsMessages] = useState<SmsMessage[]>([
     {
       id: 'sms-1',
@@ -331,15 +477,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
   ]);
 
-  // Persistent Commuter View Mode & Map Bay Selection
   const [commuterViewMode, setCommuterViewMode] = useState<'list' | 'map'>('list');
   const [selectedMapBay, setSelectedMapBay] = useState<number | null>(1);
 
-  // Live Auto Simulation ticker & Corridor Presets
   const [isAutoSimulationActive, setIsAutoSimulationActive] = useState<boolean>(false);
   const [simulationPreset, setSimulationPreset] = useState<SimulationPreset>('steady');
 
-  // Traffic & Congestion Hotspots State
   const [showTrafficLayer, setShowTrafficLayerState] = useState<boolean>(false);
   const [trafficSimMode, setTrafficSimModeState] = useState<TrafficSimulationMode>('auto');
   const [trafficApiStatus, setTrafficApiStatus] = useState<TrafficApiStatus>('simulated');
@@ -352,25 +495,505 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [focusedHotspotId, setFocusedHotspotId] = useState<string | null>(null);
   const [heldBayNumbers, setHeldBayNumbers] = useState<number[]>([]);
 
-  // Current active user object based on active role & session
+  const toastCounterRef = useRef(0);
+
+  // Sound Synthesizer & Haptic helpers
+  const triggerHaptic = useCallback((durationMs = 15) => {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(durationMs);
+      }
+    } catch {
+      // Haptics unavailable
+    }
+  }, []);
+
+  const playChime = useCallback((type: 'dispatch' | 'report' | 'bell' | 'click' = 'click') => {
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      const now = ctx.currentTime;
+
+      if (type === 'dispatch') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.18);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      } else if (type === 'report') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.1);
+        osc.frequency.setValueAtTime(783.99, now + 0.2);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      } else if (type === 'bell') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(987.77, now);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.start(now);
+        osc.stop(now + 0.42);
+      } else {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(400, now);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+    } catch {
+      // Audio unavailable
+    }
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (message: string, variant: ToastVariant = 'info', title?: string) => {
+      toastCounterRef.current += 1;
+      const id = `toast-${Date.now()}-${toastCounterRef.current}`;
+      setToasts((prev) => [...prev.slice(-3), { id, title, message, variant, createdAtMs: Date.now() }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4200);
+    },
+    []
+  );
+
+  // Brief initial skeleton transition for perceived responsiveness
+  useEffect(() => {
+    const timer = setTimeout(() => setIsHydratingRoutes(false), 380);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const setSelectedTerminalId = useCallback(
+    (id: string) => {
+      if (id === selectedTerminalId) return;
+      setIsHydratingRoutes(true);
+      setSelectedTerminalIdState(id);
+      setTimeout(() => setIsHydratingRoutes(false), 260);
+    },
+    [selectedTerminalId]
+  );
+
+  // SPA URL routing (/ vs /portal/login)
+  useEffect(() => {
+    const onPopState = () => {
+      setCurrentPath(getPathFromLocation());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateTo = useCallback(
+    (path: '/' | '/portal/login', preferredRole?: Exclude<UserRole, 'Commuter'>) => {
+      if (preferredRole) {
+        setPortalPreferredRole(preferredRole);
+      }
+      setCurrentPath(path);
+      try {
+        const base = getAppBasePath();
+        const targetUrl = path === '/' ? base : `${base}portal/login`;
+        if (window.location.pathname !== targetUrl) {
+          window.history.pushState({}, '', targetUrl);
+        }
+      } catch {
+        // Fallback if pushState is restricted
+      }
+      if (path === '/') {
+        setCurrentUserRole((prev) => (pitchModeEnabled ? prev : authSession?.approvedRole || 'Commuter'));
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      playChime('click');
+    },
+    [pitchModeEnabled, authSession?.approvedRole, playChime]
+  );
+
+  // Sync Firebase Auth state & Firestore user profile + isolated PII
+  const hydrateFirebaseUser = useCallback(async (fbUser: FirebaseUser) => {
+    const providerId = fbUser.providerData?.[0]?.providerId || 'password';
+    const providerType =
+      providerId === 'google.com'
+        ? 'google'
+        : providerId === 'phone'
+        ? 'phone'
+        : 'password';
+
+    const isOwnerAdmin =
+      fbUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL && fbUser.emailVerified;
+
+    const fallbackName =
+      fbUser.displayName ||
+      (fbUser.email ? fbUser.email.split('@')[0] : fbUser.phoneNumber || 'Batangas Commuter');
+
+    const userRef = doc(db, 'users', fbUser.uid);
+    let profileData: Record<string, unknown> | null = null;
+
+    try {
+      const snap = await getDoc(userRef);
+      if (snap.exists()) {
+        profileData = snap.data();
+      } else {
+        const defaultRole: UserRole = isOwnerAdmin ? 'System_Admin' : 'Commuter';
+        const defaultPayload = {
+          uid: fbUser.uid,
+          displayName: fallbackName.slice(0, 100),
+          role: defaultRole,
+          approvalStatus: 'approved',
+          trustScore: isOwnerAdmin ? 5.0 : 3.0,
+          dailyPointsEarned: 0,
+          dailyPointsDate: todayDateKey(),
+          favoriteRouteIds: [],
+          favoriteStopIds: [],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        await setDoc(userRef, defaultPayload);
+        profileData = {
+          ...defaultPayload,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('permission-denied')) {
+        handleFirestoreError(err, OperationType.GET, `users/${fbUser.uid}`);
+      }
+    }
+
+    // Store isolated PII contact document (readable only by owner or admin)
+    try {
+      const contactRef = doc(db, 'users', fbUser.uid, 'private', 'contact');
+      const contactPayload: Record<string, unknown> = {
+        uid: fbUser.uid,
+        provider: providerType,
+        updatedAt: serverTimestamp(),
+      };
+      if (fbUser.email) contactPayload.email = fbUser.email.slice(0, 160);
+      if (fbUser.phoneNumber) contactPayload.phoneNumber = fbUser.phoneNumber.slice(0, 32);
+      await setDoc(contactRef, contactPayload, { merge: true });
+    } catch {
+      // Non-fatal if offline; retried on next sign-in
+    }
+
+    // Fetch staff portal request status if any
+    let reqData: PortalAccessRequest | null = null;
+    try {
+      const reqSnap = await getDoc(doc(db, 'portal_access_requests', fbUser.uid));
+      if (reqSnap.exists()) {
+        const d = reqSnap.data();
+        reqData = {
+          uid: String(d.uid || fbUser.uid),
+          applicantName: String(d.applicantName || fallbackName),
+          requestedRole: d.requestedRole as Exclude<UserRole, 'Commuter'>,
+          assignedTerminalId: String(d.assignedTerminalId || 'term-bauan-pob'),
+          organization: String(d.organization || ''),
+          notes: d.notes ? String(d.notes) : undefined,
+          status: (d.status as ApprovalStatus) || 'pending',
+          reviewedBy: d.reviewedBy ? String(d.reviewedBy) : undefined,
+          createdAt: timestampToIso(d.createdAt),
+          updatedAt: timestampToIso(d.updatedAt),
+        };
+      }
+    } catch {
+      // ignore if offline
+    }
+    setPortalAccessRequest(reqData);
+
+    const resolvedRole = isOwnerAdmin
+      ? 'System_Admin'
+      : ((profileData?.role as UserRole) || 'Commuter');
+    const resolvedApproval: ApprovalStatus = isOwnerAdmin
+      ? 'approved'
+      : ((profileData?.approvalStatus as ApprovalStatus) || 'approved');
+    const resolvedName = String(profileData?.displayName || fallbackName);
+    const resolvedTrust = Number(profileData?.trustScore ?? (isOwnerAdmin ? 5.0 : 3.0));
+    const savedDailyDate = String(profileData?.dailyPointsDate || todayDateKey());
+    const resolvedDailyPts =
+      savedDailyDate === todayDateKey() ? Number(profileData?.dailyPointsEarned ?? 0) : 0;
+
+    if (Array.isArray(profileData?.favoriteRouteIds)) {
+      setFavoriteRouteIds(profileData.favoriteRouteIds as string[]);
+    }
+    if (Array.isArray(profileData?.favoriteStopIds)) {
+      setFavoriteStopIds(profileData.favoriteStopIds as string[]);
+    }
+    setDailyPointsEarned(resolvedDailyPts);
+
+    const session: AuthSession = {
+      userId: fbUser.uid,
+      uid: fbUser.uid,
+      role: resolvedApproval === 'approved' ? resolvedRole : 'Commuter',
+      approvedRole: resolvedRole,
+      approvalStatus: resolvedApproval,
+      fullName: resolvedName,
+      email: fbUser.email || '',
+      phoneNumber: fbUser.phoneNumber || undefined,
+      emailVerified: fbUser.emailVerified || providerType === 'phone',
+      provider: providerType,
+      staffCode:
+        resolvedRole === 'Commuter'
+          ? `COMM-${fbUser.uid.slice(0, 6).toUpperCase()}`
+          : ROLE_ACCOUNTS_META[resolvedRole].sampleStaffCode,
+      assignedTerminalId: profileData?.assignedTerminalId
+        ? String(profileData.assignedTerminalId)
+        : undefined,
+      isDemoMode: false,
+      signedInAt: new Date().toISOString(),
+    };
+
+    setAuthSession(session);
+    setUsers((prev) => {
+      const exists = prev.some((u) => u.user_id === fbUser.uid);
+      const nextUser: User = {
+        user_id: fbUser.uid,
+        email: fbUser.email || undefined,
+        phone_number: fbUser.phoneNumber || '+63',
+        full_name: resolvedName,
+        role: session.role,
+        approval_status: resolvedApproval,
+        assigned_terminal_id: session.assignedTerminalId,
+        trust_score: resolvedTrust,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      return exists ? prev.map((u) => (u.user_id === fbUser.uid ? nextUser : u)) : [nextUser, ...prev];
+    });
+
+    if (resolvedApproval === 'approved' && resolvedRole !== 'Commuter') {
+      setCurrentUserRole(resolvedRole);
+    } else {
+      setCurrentUserRole('Commuter');
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      setFirebaseUser(fbUser);
+      if (fbUser) {
+        await hydrateFirebaseUser(fbUser);
+      } else {
+        setPortalAccessRequest(null);
+        setPendingPortalRequests([]);
+        setAuthSession((prev) => (prev?.isDemoMode ? prev : null));
+        if (!pitchModeEnabled) {
+          setCurrentUserRole('Commuter');
+        }
+      }
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, [hydrateFirebaseUser, pitchModeEnabled]);
+
+  // Real-time Firestore listener for Occupancy Reports (Guest-readable, bounded by terminalId + limit)
+  useEffect(() => {
+    if (!authReady) return;
+    const reportsPath = 'occupancy_reports';
+    const q = query(
+      collection(db, reportsPath),
+      where('terminalId', '==', selectedTerminalId),
+      limit(40)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const docs: Occupancy_Report[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            report_id: String(data.reportId || d.id),
+            queue_id: String(data.queueId || ''),
+            vehicle_id: String(data.vehicleId || ''),
+            reporter_id: String(data.reporterId || ''),
+            reporter_name: String(data.reporterName || 'Commuter'),
+            reporter_type: (data.reporterType as Occupancy_Report['reporter_type']) || 'Passenger_Crowdsourced',
+            reported_occupancy: (data.reportedOccupancy as OccupancyStatus) || 'Kalahati',
+            reported_count: typeof data.reportedCount === 'number' ? data.reportedCount : undefined,
+            reporter_trust_score: typeof data.reporterTrustScore === 'number' ? data.reporterTrustScore : 3.0,
+            report_weight: typeof data.reportWeight === 'number' ? data.reportWeight : 1.0,
+            is_anomaly: Boolean(data.isAnomaly),
+            anomaly_reason: data.anomalyReason ? String(data.anomalyReason) : undefined,
+            flagged_inaccurate: Boolean(data.flaggedInaccurate),
+            flagged_count: typeof data.flaggedCount === 'number' ? data.flaggedCount : 0,
+            points_awarded: typeof data.pointsAwarded === 'number' ? data.pointsAwarded : 0,
+            is_valid: Boolean(data.isValid),
+            timestamp: timestampToIso(data.createdAt),
+          };
+        });
+        docs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+        setFirestoreReports(docs);
+      },
+      (error) => {
+        const code = (error as { code?: string })?.code || '';
+        if (code === 'permission-denied') {
+          handleFirestoreError(error, OperationType.LIST, reportsPath);
+        }
+      }
+    );
+    return () => unsub();
+  }, [authReady, selectedTerminalId]);
+
+  // Real-time Firestore listener for Terminal Queues (Guest-readable, bounded)
+  useEffect(() => {
+    if (!authReady) return;
+    const queuesPath = 'terminal_queues';
+    const q = query(
+      collection(db, queuesPath),
+      where('terminalId', '==', selectedTerminalId),
+      limit(30)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const map: Record<string, Partial<Queue_Entry>> = {};
+        snapshot.docs.forEach((d) => {
+          const data = d.data();
+          const qId = String(data.queueId || d.id);
+          map[qId] = {
+            dispatch_status: data.dispatchStatus as Queue_Entry['dispatch_status'],
+            current_occupancy_status: data.currentOccupancyStatus as OccupancyStatus,
+            current_passenger_count:
+              typeof data.currentPassengerCount === 'number' ? data.currentPassengerCount : undefined,
+            estimated_dispatch_time: data.estimatedDispatchTime
+              ? String(data.estimatedDispatchTime)
+              : undefined,
+            bay_number: typeof data.bayNumber === 'number' ? data.bayNumber : undefined,
+            position_in_queue:
+              typeof data.positionInQueue === 'number' ? data.positionInQueue : undefined,
+          };
+        });
+        setFirestoreQueues(map);
+      },
+      (error) => {
+        const code = (error as { code?: string })?.code || '';
+        if (code === 'permission-denied') {
+          handleFirestoreError(error, OperationType.LIST, queuesPath);
+        }
+      }
+    );
+    return () => unsub();
+  }, [authReady, selectedTerminalId]);
+
+  // Admin listener for pending portal access requests
+  useEffect(() => {
+    const isRealAdmin =
+      authReady &&
+      firebaseUser &&
+      ((firebaseUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL && firebaseUser.emailVerified) ||
+        (authSession?.approvedRole === 'System_Admin' && authSession.approvalStatus === 'approved'));
+
+    if (!isRealAdmin) {
+      setPendingPortalRequests([]);
+      return;
+    }
+
+    const reqPath = 'portal_access_requests';
+    const q = query(
+      collection(db, reqPath),
+      where('status', 'in', ['pending', 'approved', 'rejected']),
+      limit(40)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const list: PortalAccessRequest[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            uid: String(data.uid || d.id),
+            applicantName: String(data.applicantName || 'Staff Applicant'),
+            requestedRole: data.requestedRole as Exclude<UserRole, 'Commuter'>,
+            assignedTerminalId: String(data.assignedTerminalId || 'term-bauan-pob'),
+            organization: String(data.organization || ''),
+            notes: data.notes ? String(data.notes) : undefined,
+            status: (data.status as ApprovalStatus) || 'pending',
+            reviewedBy: data.reviewedBy ? String(data.reviewedBy) : undefined,
+            createdAt: timestampToIso(data.createdAt),
+            updatedAt: timestampToIso(data.updatedAt),
+          };
+        });
+        list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+        setPendingPortalRequests(list);
+      },
+      (error) => {
+        const code = (error as { code?: string })?.code || '';
+        if (code === 'permission-denied') {
+          handleFirestoreError(error, OperationType.LIST, reqPath);
+        }
+      }
+    );
+    return () => unsub();
+  }, [authReady, firebaseUser, authSession?.approvedRole, authSession?.approvalStatus]);
+
+  // Merge local + Firestore reports & queues cleanly
+  const reports = useMemo(() => {
+    const byId = new Map<string, Occupancy_Report>();
+    for (const r of firestoreReports) byId.set(r.report_id, r);
+    for (const r of localReports) {
+      if (!byId.has(r.report_id)) byId.set(r.report_id, r);
+    }
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    );
+  }, [firestoreReports, localReports]);
+
+  const queues = useMemo(() => {
+    return localQueues.map((q) => {
+      const override = firestoreQueues[q.queue_id];
+      return override ? { ...q, ...override } : q;
+    });
+  }, [localQueues, firestoreQueues]);
+
   const currentUser = useMemo(() => {
     const matched = users.find((u) => u.role === currentUserRole) || users[0];
-    if (authSession && authSession.role === currentUserRole) {
-      return {
-        ...matched,
-        user_id: authSession.userId,
-        full_name: authSession.fullName,
-        email: authSession.email,
-      };
+    if (authSession) {
+      if (pitchModeEnabled && authSession.isDemoMode) {
+        return {
+          ...matched,
+          user_id: authSession.userId,
+          full_name: authSession.fullName,
+          email: authSession.email,
+          role: currentUserRole,
+        };
+      }
+      if (!authSession.isDemoMode) {
+        const realUser = users.find((u) => u.user_id === authSession.uid);
+        return {
+          ...(realUser || matched),
+          user_id: authSession.uid,
+          full_name: authSession.fullName,
+          email: authSession.email,
+          phone_number: authSession.phoneNumber || matched.phone_number,
+          role: currentUserRole,
+          approval_status: authSession.approvalStatus,
+        };
+      }
     }
-    return matched;
-  }, [users, currentUserRole, authSession]);
+    return {
+      ...matched,
+      role: currentUserRole,
+    };
+  }, [users, currentUserRole, authSession, pitchModeEnabled]);
 
   const activeTerminal = useMemo(() => {
     return terminals.find((t) => t.terminal_id === selectedTerminalId) || terminals[0];
   }, [terminals, selectedTerminalId]);
 
-  // Keep simulated location anchored when terminal or simulated toggle changes
   useEffect(() => {
     if (locationSource !== 'simulated') return;
     if (isSimulatedInTerminal) {
@@ -380,7 +1003,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       setLocationLabel(activeTerminal.name);
     } else {
-      // Shift ~450m east along the corridor from active terminal
       setUserLatLong({
         lat: activeTerminal.geo_latitude + 0.0012,
         lng: activeTerminal.geo_longitude + 0.004,
@@ -389,12 +1011,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [activeTerminal, isSimulatedInTerminal, locationSource]);
 
-  // Persist ordered corridor stops & Bolbok transfer guidance for offline/weak connections
   useEffect(() => {
     persistOfflineCorridorStops();
   }, []);
 
-  // Periodic clock tick so Expected Arrival & report recency ("just now", "2m ago") stay accurate
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentTimeMs(Date.now());
@@ -402,7 +1022,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => clearInterval(timer);
   }, []);
 
-  // Watch live GPS position when user selects Live GPS mode
   useEffect(() => {
     if (locationSource !== 'gps' || typeof navigator === 'undefined' || !navigator.geolocation) {
       return;
@@ -418,9 +1037,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         );
         setGpsError(null);
       },
-      () => {
-        // Keep last known position; explicit error handled in requestLiveGps
-      },
+      () => {},
       { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
@@ -432,19 +1049,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsSimulatedInTerminalState(val);
   }, []);
 
-  const setPresetLocation = useCallback((lat: number, lng: number, label: string) => {
-    setLocationSource('preset');
-    setGpsError(null);
-    setUserLatLong({ lat, lng });
-    setLocationLabel(label);
-    const dist = calculateHaversineDistanceMeters(
-      lat,
-      lng,
-      activeTerminal.geo_latitude,
-      activeTerminal.geo_longitude
-    );
-    setIsSimulatedInTerminalState(dist <= 200);
-  }, [activeTerminal]);
+  const setPresetLocation = useCallback(
+    (lat: number, lng: number, label: string) => {
+      setLocationSource('preset');
+      setGpsError(null);
+      setUserLatLong({ lat, lng });
+      setLocationLabel(label);
+      const dist = calculateHaversineDistanceMeters(
+        lat,
+        lng,
+        activeTerminal.geo_latitude,
+        activeTerminal.geo_longitude
+      );
+      setIsSimulatedInTerminalState(dist <= 200);
+    },
+    [activeTerminal]
+  );
 
   const requestLiveGps = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -468,22 +1088,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         );
         setIsSimulatedInTerminalState(dist <= 200);
         setIsLocatingGps(false);
+        pushToast('Live GPS location locked onto Batangas corridor.', 'success');
       },
       (err) => {
         setIsLocatingGps(false);
         setGpsError(
           err.code === err.PERMISSION_DENIED
-            ? 'GPS permission denied. Using corridor selector instead.'
-            : 'Unable to fetch GPS signal. Using corridor selector.'
+            ? 'GPS permission denied. Using corridor stop selector instead.'
+            : 'Unable to fetch GPS signal. Using corridor stop selector.'
         );
       },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
     );
-  }, [activeTerminal]);
+  }, [activeTerminal, pushToast]);
 
-  // Distance computation
   const distanceToTerminalMeters = useMemo(() => {
-    if (locationSource === 'simulated' && isSimulatedInTerminal) return 45; // simulated inside
+    if (locationSource === 'simulated' && isSimulatedInTerminal) return 45;
     return calculateHaversineDistanceMeters(
       userLatLong.lat,
       userLatLong.lng,
@@ -494,138 +1114,433 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const isInsideTerminalGeofence = distanceToTerminalMeters <= 200;
 
-  // Sound Synthesizer via Web Audio API (Zero external audio file dependencies)
-  const playChime = useCallback((type: 'dispatch' | 'report' | 'bell' | 'click' = 'click') => {
-    try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      const now = ctx.currentTime;
-
-      if (type === 'dispatch') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(440, now);
-        osc.frequency.exponentialRampToValueAtTime(880, now + 0.18);
-        gain.gain.setValueAtTime(0.15, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-        osc.start(now);
-        osc.stop(now + 0.36);
-      } else if (type === 'report') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(523.25, now); // C5
-        osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
-        osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
-        gain.gain.setValueAtTime(0.12, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-        osc.start(now);
-        osc.stop(now + 0.4);
-      } else if (type === 'bell') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(987.77, now); // B5
-        gain.gain.setValueAtTime(0.18, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-        osc.start(now);
-        osc.stop(now + 0.42);
-      } else {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(400, now);
-        gain.gain.setValueAtTime(0.05, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-        osc.start(now);
-        osc.stop(now + 0.09);
+  // Pitch / Demo Mode setter
+  const setPitchModeEnabled = useCallback(
+    (enabled: boolean) => {
+      setPitchModeEnabledState(enabled);
+      try {
+        localStorage.setItem(PITCH_MODE_STORAGE_KEY, String(enabled));
+      } catch {
+        // ignore
       }
-    } catch {
-      // Audio not supported or blocked
-    }
-  }, []);
-
-  const persistSession = useCallback((session: AuthSession | null) => {
-    setAuthSession(session);
-    try {
-      if (session) {
-        localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
+      if (!enabled) {
+        setAuthSession((prev) => (prev?.isDemoMode ? null : prev));
+        setCurrentUserRole(authSession && !authSession.isDemoMode && authSession.approvalStatus === 'approved' ? authSession.approvedRole : 'Commuter');
+        pushToast('Demo / Pitch Mode turned off. Real Firebase RBAC active.', 'info');
       } else {
-        localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
+        pushToast('Demo / Pitch Mode enabled — role switcher unlocked for walkthroughs.', 'info');
       }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  const setDevBypassEnabled = useCallback((enabled: boolean) => {
-    setDevBypassEnabledState(enabled);
-    try {
-      localStorage.setItem(DEV_BYPASS_STORAGE_KEY, String(enabled));
-    } catch {
-      // ignore
-    }
-    playChime('click');
-  }, [playChime]);
+      playChime('click');
+    },
+    [authSession, playChime, pushToast]
+  );
 
   const isAuthenticatedForRole = useCallback(
     (role: UserRole) => {
       if (role === 'Commuter') return true;
-      if (devBypassEnabled) return true;
-      return authSession?.role === role;
+      if (pitchModeEnabled) return true;
+      if (!authSession || authSession.isDemoMode) return false;
+      if (
+        role === 'System_Admin' &&
+        authSession.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL &&
+        authSession.emailVerified
+      ) {
+        return true;
+      }
+      return authSession.approvedRole === role && authSession.approvalStatus === 'approved';
     },
-    [devBypassEnabled, authSession]
+    [pitchModeEnabled, authSession]
   );
 
   const openLoginModal = useCallback(
     (preferredRole?: UserRole) => {
-      setLoginModalRole(preferredRole || currentUserRole || 'Commuter');
+      if (preferredRole && preferredRole !== 'Commuter' && !pitchModeEnabled) {
+        navigateTo('/portal/login', preferredRole);
+        return;
+      }
+      setLoginModalRole(preferredRole || 'Commuter');
       setIsLoginModalOpen(true);
       playChime('click');
     },
-    [currentUserRole, playChime]
+    [pitchModeEnabled, navigateTo, playChime]
   );
 
   const closeLoginModal = useCallback(() => {
     setIsLoginModalOpen(false);
   }, []);
 
-  const switchRole = useCallback((role: UserRole) => {
-    setCurrentUserRole(role);
+  const openSettingsModal = useCallback(() => {
+    setIsSettingsModalOpen(true);
     playChime('click');
   }, [playChime]);
 
-  const requestRoleSwitch = useCallback(
+  const closeSettingsModal = useCallback(() => {
+    setIsSettingsModalOpen(false);
+  }, []);
+
+  const switchRole = useCallback(
     (role: UserRole) => {
       setCurrentUserRole(role);
-      if (role !== 'Commuter' && !devBypassEnabled && authSession?.role !== role) {
-        setLoginModalRole(role);
-        setIsLoginModalOpen(true);
+      if (role === 'Commuter') {
+        setCurrentPath('/');
+        try {
+          if (window.location.pathname !== '/') window.history.pushState({}, '', '/');
+        } catch {
+          // ignore
+        }
       }
       playChime('click');
     },
-    [devBypassEnabled, authSession, playChime]
+    [playChime]
   );
 
+  const requestRoleSwitch = useCallback(
+    (role: UserRole) => {
+      if (role === 'Commuter') {
+        switchRole('Commuter');
+        return;
+      }
+      if (pitchModeEnabled || isAuthenticatedForRole(role)) {
+        setCurrentUserRole(role);
+        setCurrentPath('/');
+        try {
+          if (window.location.pathname !== '/') window.history.pushState({}, '', '/');
+        } catch {
+          // ignore
+        }
+        playChime('click');
+        return;
+      }
+      navigateTo('/portal/login', role);
+    },
+    [pitchModeEnabled, isAuthenticatedForRole, switchRole, navigateTo, playChime]
+  );
+
+  // Real Firebase Auth Methods
+  const signInWithGoogle = useCallback(
+    async (requestedStaffRole?: Exclude<UserRole, 'Commuter'>) => {
+      try {
+        const fbUser = await signInWithGooglePopup();
+        await hydrateFirebaseUser(fbUser);
+        setIsLoginModalOpen(false);
+        playChime('report');
+        triggerHaptic(15);
+
+        if (requestedStaffRole) {
+          const isAdminOwner =
+            fbUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL && fbUser.emailVerified;
+          if (isAdminOwner && requestedStaffRole === 'System_Admin') {
+            setCurrentUserRole('System_Admin');
+            navigateTo('/');
+            pushToast('Signed in as verified System Admin.', 'success');
+            return { success: true, message: 'Signed in as System Admin.' };
+          }
+          const snap = await getDoc(doc(db, 'users', fbUser.uid));
+          const roleInDb = snap.data()?.role as UserRole | undefined;
+          const statusInDb = snap.data()?.approvalStatus as ApprovalStatus | undefined;
+          if (roleInDb === requestedStaffRole && statusInDb === 'approved') {
+            setCurrentUserRole(requestedStaffRole);
+            navigateTo('/');
+            pushToast(`Welcome back! Signed in to ${ROLE_ACCOUNTS_META[requestedStaffRole].portalName}.`, 'success');
+            return { success: true, message: 'Portal access verified.' };
+          }
+          pushToast('Signed in. Submit an operator access request below for admin approval.', 'info');
+          return {
+            success: true,
+            pendingApproval: true,
+            message: 'Account authenticated. Staff portal approval is required.',
+          };
+        }
+
+        pushToast(`Signed in as ${fbUser.displayName || fbUser.email || 'Commuter'}`, 'success');
+        return { success: true, message: 'Signed in with Google.' };
+      } catch (err) {
+        const msg = mapFirebaseAuthError(err);
+        return { success: false, message: msg };
+      }
+    },
+    [hydrateFirebaseUser, playChime, triggerHaptic, navigateTo, pushToast]
+  );
+
+  const signInWithEmailPassword = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const fbUser = await signInWithEmail(email, password);
+        await hydrateFirebaseUser(fbUser);
+        setIsLoginModalOpen(false);
+        playChime('report');
+        triggerHaptic(15);
+        pushToast(`Signed in as ${fbUser.displayName || fbUser.email}`, 'success');
+        return { success: true, message: 'Signed in successfully.' };
+      } catch (err) {
+        return { success: false, message: mapFirebaseAuthError(err) };
+      }
+    },
+    [hydrateFirebaseUser, playChime, triggerHaptic, pushToast]
+  );
+
+  const registerWithEmailPassword = useCallback(
+    async (params: { email: string; password: string; fullName: string }) => {
+      try {
+        const fbUser = await signUpWithEmail(params.email, params.password, params.fullName);
+        await hydrateFirebaseUser(fbUser);
+        setIsLoginModalOpen(false);
+        playChime('report');
+        pushToast(
+          'Account created! Check your inbox to verify your email for full reporting privileges.',
+          'info'
+        );
+        return {
+          success: true,
+          message: 'Account created. Verification email sent!',
+        };
+      } catch (err) {
+        return { success: false, message: mapFirebaseAuthError(err) };
+      }
+    },
+    [hydrateFirebaseUser, playChime, pushToast]
+  );
+
+  const sendVerificationEmailAction = useCallback(async () => {
+    try {
+      await resendVerificationEmail();
+      pushToast('Verification email resent. Please check your inbox.', 'info');
+      return { success: true, message: 'Verification email sent.' };
+    } catch (err) {
+      return { success: false, message: mapFirebaseAuthError(err) };
+    }
+  }, [pushToast]);
+
+  const sendPasswordResetAction = useCallback(
+    async (email: string) => {
+      if (!email.trim()) {
+        return { success: false, message: 'Enter your email address first.' };
+      }
+      try {
+        await requestPasswordReset(email);
+        pushToast('Password reset link sent to your email.', 'info');
+        return { success: true, message: 'Password reset link sent.' };
+      } catch (err) {
+        return { success: false, message: mapFirebaseAuthError(err) };
+      }
+    },
+    [pushToast]
+  );
+
+  const sendDispatcherOtp = useCallback(
+    async (phoneNumber: string, recaptchaContainerId: string) => {
+      const normalized = normalizePhPhoneNumber(phoneNumber);
+      if (!/^\+\d{10,15}$/.test(normalized)) {
+        return {
+          success: false,
+          message: 'Enter a valid PH mobile number (e.g. 09171234567 or +639171234567).',
+        };
+      }
+      try {
+        const confirmation = await startPhoneOtpSignIn(normalized, recaptchaContainerId);
+        pushToast(`6-digit OTP sent via SMS to ${normalized}`, 'info');
+        return { success: true, confirmation, message: `OTP sent to ${normalized}.` };
+      } catch (err) {
+        return { success: false, message: mapFirebaseAuthError(err) };
+      }
+    },
+    [pushToast]
+  );
+
+  const verifyDispatcherOtp = useCallback(
+    async (params: {
+      confirmation: ConfirmationResult;
+      code: string;
+      fullName?: string;
+      assignedTerminalId?: string;
+    }) => {
+      try {
+        const cred = await params.confirmation.confirm(params.code.trim());
+        if (params.fullName?.trim()) {
+          await updateFirebaseDisplayName(params.fullName.trim());
+        }
+        await hydrateFirebaseUser(cred.user);
+        playChime('report');
+        triggerHaptic(15);
+        pushToast('Phone number verified via SMS OTP.', 'success');
+        return { success: true, message: 'Phone OTP verified.' };
+      } catch (err) {
+        return { success: false, message: mapFirebaseAuthError(err) };
+      }
+    },
+    [hydrateFirebaseUser, playChime, triggerHaptic, pushToast]
+  );
+
+  const submitPortalAccessRequest = useCallback(
+    async (params: {
+      requestedRole: Exclude<UserRole, 'Commuter'>;
+      organization: string;
+      assignedTerminalId: string;
+      notes?: string;
+      applicantName?: string;
+    }) => {
+      if (!firebaseUser) {
+        return { success: false, message: 'Sign in first before requesting staff portal access.' };
+      }
+      const isVerified =
+        Boolean(firebaseUser.email && firebaseUser.emailVerified) ||
+        Boolean(firebaseUser.phoneNumber);
+      if (!isVerified) {
+        return {
+          success: false,
+          message: 'Please verify your email address (or use Google / Phone OTP) before submitting a portal request.',
+        };
+      }
+
+      const applicantName = (
+        params.applicantName ||
+        authSession?.fullName ||
+        firebaseUser.displayName ||
+        'Batangas Staff Applicant'
+      ).slice(0, 100);
+      const reqPath = `portal_access_requests/${firebaseUser.uid}`;
+      const docRef = doc(db, 'portal_access_requests', firebaseUser.uid);
+
+      try {
+        const existingSnap = await getDoc(docRef);
+        const payload = {
+          uid: firebaseUser.uid,
+          applicantName,
+          requestedRole: params.requestedRole,
+          assignedTerminalId: params.assignedTerminalId.slice(0, 64),
+          organization: params.organization.trim().slice(0, 120) || 'BW Line Operations',
+          notes: (params.notes || '').trim().slice(0, 300),
+          status: 'pending' as const,
+          createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        await setDoc(docRef, payload);
+        const nowIso = new Date().toISOString();
+        setPortalAccessRequest({
+          uid: firebaseUser.uid,
+          applicantName,
+          requestedRole: params.requestedRole,
+          assignedTerminalId: payload.assignedTerminalId,
+          organization: payload.organization,
+          notes: payload.notes,
+          status: 'pending',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+        playChime('bell');
+        pushToast('Access request submitted. Status: Pending Admin Approval.', 'info');
+        return {
+          success: true,
+          message: 'Access request submitted for administrator review.',
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('permission-denied')) {
+          handleFirestoreError(err, OperationType.WRITE, reqPath);
+        }
+        return { success: false, message: msg };
+      }
+    },
+    [firebaseUser, authSession?.fullName, playChime, pushToast]
+  );
+
+  const reviewPortalAccessRequest = useCallback(
+    async (uid: string, decision: 'approved' | 'rejected', assignedTerminalId?: string) => {
+      if (!firebaseUser) {
+        return { success: false, message: 'Admin authentication required.' };
+      }
+      const reqItem = pendingPortalRequests.find((r) => r.uid === uid);
+      if (!reqItem) {
+        return { success: false, message: 'Portal request not found.' };
+      }
+
+      const batch = writeBatch(db);
+      const reqRef = doc(db, 'portal_access_requests', uid);
+      const userRef = doc(db, 'users', uid);
+
+      batch.update(reqRef, {
+        status: decision,
+        reviewedBy: firebaseUser.uid,
+        assignedTerminalId: assignedTerminalId || reqItem.assignedTerminalId,
+        updatedAt: serverTimestamp(),
+      });
+
+      if (decision === 'approved') {
+        batch.update(userRef, {
+          role: reqItem.requestedRole,
+          approvalStatus: 'approved',
+          assignedTerminalId: assignedTerminalId || reqItem.assignedTerminalId,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      try {
+        await batch.commit();
+        playChime('report');
+        pushToast(
+          `${reqItem.applicantName} ${decision === 'approved' ? 'approved' : 'declined'} for ${ROLE_ACCOUNTS_META[reqItem.requestedRole].shortLabel}.`,
+          decision === 'approved' ? 'success' : 'warning'
+        );
+        return { success: true, message: `Request ${decision}.` };
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `portal_access_requests/${uid}`);
+      }
+    },
+    [firebaseUser, pendingPortalRequests, playChime, pushToast]
+  );
+
+  const updateProfileDisplayName = useCallback(
+    async (displayName: string) => {
+      const clean = displayName.trim().slice(0, 100);
+      if (!clean) {
+        return { success: false, message: 'Name cannot be empty.' };
+      }
+      if (!firebaseUser) {
+        return { success: false, message: 'Sign in first to update your profile.' };
+      }
+      try {
+        await updateFirebaseDisplayName(clean);
+        await updateDoc(doc(db, 'users', firebaseUser.uid), {
+          displayName: clean,
+          updatedAt: serverTimestamp(),
+        });
+        setAuthSession((prev) => (prev ? { ...prev, fullName: clean } : prev));
+        pushToast('Profile name updated.', 'success');
+        return { success: true, message: 'Profile updated.' };
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `users/${firebaseUser.uid}`);
+      }
+    },
+    [firebaseUser, pushToast]
+  );
+
+  // Pitch Mode Quick Demo Sign-In (Available ONLY when Pitch Mode is toggled ON)
   const quickDemoSignIn = useCallback(
     (role: UserRole) => {
       const meta = ROLE_ACCOUNTS_META[role];
       const matchedUser = users.find((u) => u.role === role);
       const session: AuthSession = {
         userId: matchedUser?.user_id || meta.sampleUserId,
+        uid: matchedUser?.user_id || meta.sampleUserId,
         role,
+        approvedRole: role,
+        approvalStatus: 'approved',
         fullName: matchedUser?.full_name || meta.sampleFullName,
         email: matchedUser?.email || meta.sampleEmail,
+        emailVerified: true,
+        provider: 'demo',
         staffCode: meta.sampleStaffCode,
         isDemoMode: true,
+        isPitchMode: true,
         signedInAt: new Date().toISOString(),
       };
-      persistSession(session);
+      setAuthSession(session);
       setCurrentUserRole(role);
       setIsLoginModalOpen(false);
+      navigateTo('/');
       playChime('report');
     },
-    [users, persistSession, playChime]
+    [users, navigateTo, playChime]
   );
 
   const signInWithCredentials = useCallback(
@@ -633,305 +1548,353 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const cleanId = identifier.trim();
       const cleanSecret = secret.trim();
       const meta = ROLE_ACCOUNTS_META[role];
-
-      if (!cleanId) {
-        return {
-          success: false,
-          message: `Please enter an email or ID (e.g. ${meta.sampleEmail}).`,
-        };
+      if (!cleanId || !cleanSecret) {
+        return { success: false, message: 'Enter credentials or enable Pitch Mode in Settings.' };
       }
-      if (!cleanSecret) {
-        return {
-          success: false,
-          message: `Please enter your PIN or password (Demo PIN: ${meta.samplePin}).`,
-        };
-      }
-
-      const matchedUser = users.find((u) => u.role === role);
-      const lowerId = cleanId.toLowerCase();
-      const matchesKnownIdentifier =
-        lowerId === meta.sampleEmail.toLowerCase() ||
-        lowerId === meta.sampleStaffCode.toLowerCase() ||
-        (matchedUser?.phone_number && lowerId === matchedUser.phone_number.toLowerCase()) ||
-        (cleanId.includes('@') && cleanSecret.length >= 4);
-
       const matchesPin = DEMO_VALID_PINS.includes(cleanSecret.toLowerCase());
-
-      if (!matchesKnownIdentifier || !matchesPin) {
+      if (!pitchModeEnabled || !matchesPin) {
         return {
           success: false,
-          message: `Invalid demo credentials for ${meta.portalName}. Use ${meta.sampleEmail} (or ${meta.sampleStaffCode}) with PIN ${meta.samplePin}, or use Quick Demo Sign-In.`,
+          message: 'Use real Email/Password, Google Sign-In, or Phone OTP — or toggle Demo/Pitch Mode in Settings.',
         };
       }
-
-      const isCustomEmail =
-        lowerId !== meta.sampleEmail.toLowerCase() &&
-        lowerId !== meta.sampleStaffCode.toLowerCase() &&
-        cleanId.includes('@');
-
-      const displayName = isCustomEmail
-        ? cleanId.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-        : matchedUser?.full_name || meta.sampleFullName;
-
-      const session: AuthSession = {
-        userId: matchedUser?.user_id || meta.sampleUserId,
-        role,
-        fullName: displayName,
-        email: cleanId.includes('@') ? cleanId : meta.sampleEmail,
-        staffCode: meta.sampleStaffCode,
-        isDemoMode: true,
-        signedInAt: new Date().toISOString(),
-      };
-
-      persistSession(session);
-      setCurrentUserRole(role);
-      setIsLoginModalOpen(false);
-      playChime('report');
-
-      return {
-        success: true,
-        message: `Signed in as ${displayName} (${meta.shortLabel})`,
-      };
+      quickDemoSignIn(role);
+      return { success: true, message: `Pitch Mode signed in as ${meta.shortLabel}` };
     },
-    [users, persistSession, playChime]
+    [pitchModeEnabled, quickDemoSignIn]
   );
 
-  const signOut = useCallback(() => {
-    persistSession(null);
-    setDevBypassEnabledState(false);
+  const signOut = useCallback(async () => {
     try {
-      localStorage.setItem(DEV_BYPASS_STORAGE_KEY, 'false');
+      await signOutFirebase();
+    } catch {
+      // ignore if already signed out
+    }
+    setAuthSession(null);
+    setPortalAccessRequest(null);
+    setPitchModeEnabledState(false);
+    try {
+      localStorage.setItem(PITCH_MODE_STORAGE_KEY, 'false');
     } catch {
       // ignore
     }
     setCurrentUserRole('Commuter');
+    setCurrentPath('/');
+    try {
+      if (window.location.pathname !== '/') window.history.pushState({}, '', '/');
+    } catch {
+      // ignore
+    }
     playChime('click');
-  }, [persistSession, playChime]);
+    pushToast('Signed out cleanly. Viewing as Guest Commuter.', 'info');
+  }, [playChime, pushToast]);
 
   const toggleFavoriteRoute = useCallback(
     (routeId: string) => {
-      if (!authSession || authSession.role !== 'Commuter') {
+      if (!firebaseUser && !pitchModeEnabled) {
         setLoginModalRole('Commuter');
         setIsLoginModalOpen(true);
+        pushToast('Sign in to save your favorite BW Line routes.', 'info');
         playChime('click');
         return;
       }
       setFavoriteRouteIds((prev) => {
         const next = prev.includes(routeId)
           ? prev.filter((id) => id !== routeId)
-          : [...prev, routeId];
+          : [...prev, routeId].slice(0, 25);
         try {
           localStorage.setItem(FAV_ROUTES_STORAGE_KEY, JSON.stringify(next));
         } catch {
           // ignore
         }
+        if (firebaseUser) {
+          void updateDoc(doc(db, 'users', firebaseUser.uid), {
+            favoriteRouteIds: next,
+            updatedAt: serverTimestamp(),
+          }).catch(() => {});
+        }
+        pushToast(
+          prev.includes(routeId) ? 'Removed route from favorites.' : 'Saved route to your favorites!',
+          'success'
+        );
         return next;
       });
+      triggerHaptic(12);
       playChime('click');
     },
-    [authSession, playChime]
+    [firebaseUser, pitchModeEnabled, playChime, pushToast, triggerHaptic]
   );
 
   const toggleFavoriteStop = useCallback(
     (stopId: string) => {
-      if (!authSession || authSession.role !== 'Commuter') {
+      if (!firebaseUser && !pitchModeEnabled) {
         setLoginModalRole('Commuter');
         setIsLoginModalOpen(true);
+        pushToast('Sign in to save favorite corridor stops.', 'info');
         playChime('click');
         return;
       }
       setFavoriteStopIds((prev) => {
         const next = prev.includes(stopId)
           ? prev.filter((id) => id !== stopId)
-          : [...prev, stopId];
+          : [...prev, stopId].slice(0, 40);
         try {
           localStorage.setItem(FAV_STOPS_STORAGE_KEY, JSON.stringify(next));
         } catch {
           // ignore
         }
+        if (firebaseUser) {
+          void updateDoc(doc(db, 'users', firebaseUser.uid), {
+            favoriteStopIds: next,
+            updatedAt: serverTimestamp(),
+          }).catch(() => {});
+        }
+        pushToast(
+          prev.includes(stopId) ? 'Removed stop from favorites.' : 'Saved stop to your favorites!',
+          'success'
+        );
         return next;
       });
+      triggerHaptic(12);
       playChime('click');
     },
-    [authSession, playChime]
+    [firebaseUser, pitchModeEnabled, playChime, pushToast, triggerHaptic]
   );
 
-  // Adjust passenger count on active vehicle
-  const adjustPassengerCount = useCallback((queueId: string, delta: number) => {
-    setQueues((prev) =>
-      prev.map((q) => {
-        if (q.queue_id !== queueId) return q;
-        const vehicle = vehicles.find((v) => v.vehicle_id === q.vehicle_id);
-        const max = vehicle ? vehicle.max_passenger_capacity : 20;
-        const nextCount = Math.max(0, Math.min(max, q.current_passenger_count + delta));
+  // Sync terminal queue document to Firestore when dispatcher/admin mutates it
+  const syncQueueToFirestore = useCallback(
+    (q: Queue_Entry) => {
+      if (!firebaseUser) return;
+      const canWrite = isAuthenticatedForRole('Dispatcher') || isAuthenticatedForRole('System_Admin');
+      if (!canWrite) return;
+      const docRef = doc(db, 'terminal_queues', q.queue_id);
+      void setDoc(docRef, {
+        queueId: q.queue_id,
+        terminalId: q.terminal_id,
+        routeId: q.route_id,
+        vehicleId: q.vehicle_id,
+        bayNumber: q.bay_number,
+        positionInQueue: q.position_in_queue,
+        dispatchStatus: q.dispatch_status,
+        currentOccupancyStatus: q.current_occupancy_status,
+        currentPassengerCount: q.current_passenger_count,
+        estimatedDispatchTime: q.estimated_dispatch_time,
+        lastReporterId: firebaseUser.uid,
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
+    },
+    [firebaseUser, isAuthenticatedForRole]
+  );
 
-        // Derive occupancy status automatically from percentage
-        let nextStatus: OccupancyStatus = 'Maluwag';
-        const ratio = nextCount / max;
-        if (ratio > 0.8) nextStatus = 'Puno';
-        else if (ratio > 0.4) nextStatus = 'Kalahati';
+  const adjustPassengerCount = useCallback(
+    (queueId: string, delta: number) => {
+      setLocalQueues((prev) =>
+        prev.map((q) => {
+          if (q.queue_id !== queueId) return q;
+          const vehicle = vehicles.find((v) => v.vehicle_id === q.vehicle_id);
+          const max = vehicle ? vehicle.max_passenger_capacity : 20;
+          const nextCount = Math.max(0, Math.min(max, q.current_passenger_count + delta));
 
-        return {
-          ...q,
-          current_passenger_count: nextCount,
-          current_occupancy_status: nextStatus,
+          let nextStatus: OccupancyStatus = 'Maluwag';
+          const ratio = nextCount / max;
+          if (ratio > 0.8) nextStatus = 'Puno';
+          else if (ratio > 0.4) nextStatus = 'Kalahati';
+
+          const updated = {
+            ...q,
+            current_passenger_count: nextCount,
+            current_occupancy_status: nextStatus,
+          };
+          syncQueueToFirestore(updated);
+          return updated;
+        })
+      );
+      triggerHaptic(10);
+      playChime('click');
+    },
+    [vehicles, syncQueueToFirestore, triggerHaptic, playChime]
+  );
+
+  const setBayOccupancy = useCallback(
+    (queueId: string, status: OccupancyStatus) => {
+      let updatedTarget: Queue_Entry | undefined;
+      setLocalQueues((prev) =>
+        prev.map((q) => {
+          if (q.queue_id !== queueId) return q;
+          const vehicle = vehicles.find((v) => v.vehicle_id === q.vehicle_id);
+          const max = vehicle ? vehicle.max_passenger_capacity : 20;
+
+          let approxCount = q.current_passenger_count;
+          if (status === 'Puno') approxCount = max;
+          else if (status === 'Kalahati') approxCount = Math.round(max * 0.65);
+          else if (status === 'Maluwag') approxCount = Math.round(max * 0.25);
+
+          updatedTarget = {
+            ...q,
+            current_occupancy_status: status,
+            current_passenger_count: approxCount,
+          };
+          syncQueueToFirestore(updatedTarget);
+          return updatedTarget;
+        })
+      );
+
+      const targetQ = queues.find((q) => q.queue_id === queueId);
+      if (targetQ) {
+        const nowMs = Date.now();
+        const reportId = `rep-disp-${nowMs}`;
+        const newReport: Occupancy_Report = {
+          report_id: reportId,
+          queue_id: queueId,
+          vehicle_id: targetQ.vehicle_id,
+          reporter_id: currentUser.user_id,
+          reporter_name: `${currentUser.full_name} (Dispatcher)`,
+          reporter_type: 'Dispatcher_Verified',
+          reported_occupancy: status,
+          is_valid: true,
+          timestamp: new Date(nowMs).toISOString(),
         };
-      })
-    );
-    playChime('click');
-  }, [vehicles, playChime]);
+        setLocalReports((prev) => [newReport, ...prev]);
 
-  // Set occupancy explicitly
-  const setBayOccupancy = useCallback((queueId: string, status: OccupancyStatus) => {
-    setQueues((prev) =>
-      prev.map((q) => {
-        if (q.queue_id !== queueId) return q;
-        const vehicle = vehicles.find((v) => v.vehicle_id === q.vehicle_id);
-        const max = vehicle ? vehicle.max_passenger_capacity : 20;
+        if (firebaseUser && (isAuthenticatedForRole('Dispatcher') || isAuthenticatedForRole('System_Admin'))) {
+          void setDoc(doc(db, 'occupancy_reports', reportId), {
+            reportId,
+            queueId,
+            routeId: targetQ.route_id,
+            vehicleId: targetQ.vehicle_id,
+            terminalId: targetQ.terminal_id,
+            reporterId: firebaseUser.uid,
+            reporterName: `${currentUser.full_name} (Dispatcher)`.slice(0, 100),
+            reporterType: 'Dispatcher_Verified',
+            reportedOccupancy: status,
+            isValid: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }).catch(() => {});
+        }
+      }
+      triggerHaptic(15);
+      playChime('bell');
+      pushToast(`Bay occupancy set to ${status === 'Maluwag' ? 'Luwag' : status}.`, 'success');
+    },
+    [queues, vehicles, currentUser, firebaseUser, isAuthenticatedForRole, syncQueueToFirestore, triggerHaptic, playChime, pushToast]
+  );
 
-        let approxCount = q.current_passenger_count;
-        if (status === 'Puno') approxCount = max;
-        else if (status === 'Kalahati') approxCount = Math.round(max * 0.65);
-        else if (status === 'Maluwag') approxCount = Math.round(max * 0.25);
+  const callVehicleToBay = useCallback(
+    (queueId: string) => {
+      setLocalQueues((prev) => {
+        const target = prev.find((q) => q.queue_id === queueId);
+        if (!target) return prev;
+        return prev.map((q) => {
+          if (q.queue_id === queueId) {
+            const up = { ...q, dispatch_status: 'Active_Boarding' as const, position_in_queue: 1 };
+            syncQueueToFirestore(up);
+            return up;
+          }
+          if (
+            q.terminal_id === target.terminal_id &&
+            q.bay_number === target.bay_number &&
+            q.dispatch_status === 'Active_Boarding'
+          ) {
+            const up = { ...q, dispatch_status: 'Next_In_Line' as const, position_in_queue: 2 };
+            syncQueueToFirestore(up);
+            return up;
+          }
+          return q;
+        });
+      });
+      playChime('bell');
+    },
+    [syncQueueToFirestore, playChime]
+  );
 
-        return {
-          ...q,
-          current_occupancy_status: status,
-          current_passenger_count: approxCount,
-        };
-      })
-    );
+  const dispatchVehicle = useCallback(
+    (queueId: string) => {
+      const now = new Date();
+      let departedRouteId = '';
+      let departedBayNumber = 1;
 
-    // Record as verified dispatcher report
-    const targetQ = queues.find((q) => q.queue_id === queueId);
-    if (targetQ) {
-      const newReport: Occupancy_Report = {
-        report_id: `rep-disp-${Date.now()}`,
-        queue_id: queueId,
-        vehicle_id: targetQ.vehicle_id,
-        reporter_id: currentUser.user_id,
-        reporter_name: `${currentUser.full_name} (Dispatcher)`,
-        reporter_type: 'Dispatcher_Verified',
-        reported_occupancy: status,
-        is_valid: true,
-        timestamp: new Date().toISOString(),
+      setLocalQueues((prev) => {
+        const target = prev.find((q) => q.queue_id === queueId);
+        if (!target) return prev;
+        departedRouteId = target.route_id;
+        departedBayNumber = target.bay_number;
+
+        const updated = prev.map((q) => {
+          if (q.queue_id === queueId) {
+            const up = { ...q, dispatch_status: 'Departed' as const, departed_at: now.toISOString() };
+            syncQueueToFirestore(up);
+            return up;
+          }
+          return q;
+        });
+
+        const nextInLine = updated.find(
+          (q) =>
+            q.route_id === departedRouteId &&
+            q.bay_number === departedBayNumber &&
+            q.dispatch_status === 'Next_In_Line'
+        );
+        const firstHolding = updated.find(
+          (q) =>
+            q.route_id === departedRouteId &&
+            q.bay_number === departedBayNumber &&
+            q.dispatch_status === 'Waiting_In_Holding'
+        );
+
+        return updated.map((q) => {
+          if (nextInLine && q.queue_id === nextInLine.queue_id) {
+            const up = {
+              ...q,
+              dispatch_status: 'Active_Boarding' as const,
+              position_in_queue: 1,
+              estimated_dispatch_time: new Date(now.getTime() + 1000 * 60 * 8).toISOString(),
+            };
+            syncQueueToFirestore(up);
+            return up;
+          }
+          if (firstHolding && q.queue_id === firstHolding.queue_id) {
+            const up = {
+              ...q,
+              dispatch_status: 'Next_In_Line' as const,
+              position_in_queue: 2,
+              estimated_dispatch_time: new Date(now.getTime() + 1000 * 60 * 16).toISOString(),
+            };
+            syncQueueToFirestore(up);
+            return up;
+          }
+          return q;
+        });
+      });
+
+      triggerHaptic(20);
+      playChime('dispatch');
+      pushToast('Vehicle dispatched! Next-in-line moved to active loading bay.', 'success');
+    },
+    [syncQueueToFirestore, triggerHaptic, playChime, pushToast]
+  );
+
+  const addNewVehicleToQueue = useCallback(
+    (routeId: string, vehicleId: string, bayNumber: number) => {
+      const newEntry: Queue_Entry = {
+        queue_id: `q-${Date.now()}`,
+        terminal_id: selectedTerminalId,
+        route_id: routeId,
+        vehicle_id: vehicleId,
+        bay_number: bayNumber,
+        position_in_queue: 3,
+        dispatch_status: 'Waiting_In_Holding',
+        current_occupancy_status: 'Maluwag',
+        current_passenger_count: 0,
+        estimated_dispatch_time: new Date(Date.now() + 1000 * 60 * 20).toISOString(),
+        joined_queue_at: new Date().toISOString(),
       };
-      setReports((prev) => [newReport, ...prev]);
-    }
-    playChime('bell');
-  }, [queues, currentUser, playChime]);
-
-  // Call vehicle to bay (from Next_In_Line or Waiting_In_Holding)
-  const callVehicleToBay = useCallback((queueId: string) => {
-    setQueues((prev) => {
-      const target = prev.find((q) => q.queue_id === queueId);
-      if (!target) return prev;
-
-      // Swap or promote
-      return prev.map((q) => {
-        if (q.queue_id === queueId) {
-          return {
-            ...q,
-            dispatch_status: 'Active_Boarding',
-            position_in_queue: 1,
-          };
-        }
-        // Demote existing active in that bay if any
-        if (q.terminal_id === target.terminal_id && q.bay_number === target.bay_number && q.dispatch_status === 'Active_Boarding') {
-          return {
-            ...q,
-            dispatch_status: 'Next_In_Line',
-            position_in_queue: 2,
-          };
-        }
-        return q;
-      });
-    });
-    playChime('bell');
-  }, [playChime]);
-
-  // Dispatch Vehicle (Departed) Workflow #2
-  const dispatchVehicle = useCallback((queueId: string) => {
-    const now = new Date();
-    let departedRouteId = '';
-    let departedBayNumber = 1;
-
-    setQueues((prev) => {
-      const target = prev.find((q) => q.queue_id === queueId);
-      if (!target) return prev;
-      departedRouteId = target.route_id;
-      departedBayNumber = target.bay_number;
-
-      // 1. Mark target as Departed
-      const updated = prev.map((q) => {
-        if (q.queue_id === queueId) {
-          return {
-            ...q,
-            dispatch_status: 'Departed' as const,
-            departed_at: now.toISOString(),
-          };
-        }
-        return q;
-      });
-
-      // 2. Find Next_In_Line for this route/bay and promote to Active_Boarding
-      const nextInLine = updated.find(
-        (q) =>
-          q.route_id === departedRouteId &&
-          q.bay_number === departedBayNumber &&
-          q.dispatch_status === 'Next_In_Line'
-      );
-
-      // 3. Find first Waiting_In_Holding for this route and promote to Next_In_Line
-      const firstHolding = updated.find(
-        (q) =>
-          q.route_id === departedRouteId &&
-          q.bay_number === departedBayNumber &&
-          q.dispatch_status === 'Waiting_In_Holding'
-      );
-
-      return updated.map((q) => {
-        if (nextInLine && q.queue_id === nextInLine.queue_id) {
-          return {
-            ...q,
-            dispatch_status: 'Active_Boarding' as const,
-            position_in_queue: 1,
-            estimated_dispatch_time: new Date(now.getTime() + 1000 * 60 * 8).toISOString(),
-          };
-        }
-        if (firstHolding && q.queue_id === firstHolding.queue_id) {
-          return {
-            ...q,
-            dispatch_status: 'Next_In_Line' as const,
-            position_in_queue: 2,
-            estimated_dispatch_time: new Date(now.getTime() + 1000 * 60 * 16).toISOString(),
-          };
-        }
-        return q;
-      });
-    });
-
-    playChime('dispatch');
-  }, [playChime]);
-
-  // Add new vehicle arrival to holding queue
-  const addNewVehicleToQueue = useCallback((routeId: string, vehicleId: string, bayNumber: number) => {
-    const newEntry: Queue_Entry = {
-      queue_id: `q-${Date.now()}`,
-      terminal_id: selectedTerminalId,
-      route_id: routeId,
-      vehicle_id: vehicleId,
-      bay_number: bayNumber,
-      position_in_queue: 3,
-      dispatch_status: 'Waiting_In_Holding',
-      current_occupancy_status: 'Maluwag',
-      current_passenger_count: 0,
-      estimated_dispatch_time: new Date(Date.now() + 1000 * 60 * 20).toISOString(),
-      joined_queue_at: new Date().toISOString(),
-    };
-    setQueues((prev) => [...prev, newEntry]);
-    playChime('click');
-  }, [selectedTerminalId, playChime]);
+      setLocalQueues((prev) => [...prev, newEntry]);
+      syncQueueToFirestore(newEntry);
+      playChime('click');
+    },
+    [selectedTerminalId, syncQueueToFirestore, playChime]
+  );
 
   const persistActiveRide = useCallback((session: ActiveRideSession | null) => {
     setActiveRide(session);
@@ -942,7 +1905,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.removeItem(ACTIVE_RIDE_STORAGE_KEY);
       }
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }, []);
 
@@ -985,7 +1948,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [activeRide, persistActiveRide, playChime]
   );
 
-  // Commuter Crowdsourcing Report Workflow #1 with Trust Weighting, Cooldown, Daily Cap, Route/Movement Consistency & Anomaly Detection
+  // Commuter Crowdsourcing Report Workflow with Real Auth gate, 3-minute cooldown & Firestore persistence
   const submitVehicleOccupancyReport = useCallback(
     (params: {
       queueId: string;
@@ -994,8 +1957,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       fromActiveRide?: boolean;
     }) => {
       const { queueId, occupancy, passengerCount, fromActiveRide = false } = params;
-      const targetQ = queues.find((q) => q.queue_id === queueId);
 
+      // Require real verified sign-in unless Pitch Mode is explicitly enabled
+      if (!firebaseUser && !pitchModeEnabled) {
+        setLoginModalRole('Commuter');
+        setIsLoginModalOpen(true);
+        pushToast('Sign in to submit verified seat reports and earn Trust Points.', 'info');
+        playChime('click');
+        return {
+          success: false,
+          requiresAuth: true,
+          message: 'Sign in required to submit verified occupancy reports.',
+        };
+      }
+
+      if (
+        firebaseUser &&
+        !firebaseUser.emailVerified &&
+        !firebaseUser.phoneNumber &&
+        !pitchModeEnabled
+      ) {
+        pushToast('Verify your email address (or sign in with Google) to submit reports.', 'warning');
+        return {
+          success: false,
+          requiresAuth: true,
+          message: 'Please verify your email address first before submitting verified reports.',
+        };
+      }
+
+      const targetQ = queues.find((q) => q.queue_id === queueId);
       if (!targetQ) {
         return {
           success: false,
@@ -1007,21 +1997,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const terminalMeta = terminals.find((t) => t.terminal_id === targetQ.terminal_id);
       const nowMs = Date.now();
 
-      // 1. Check Trust Score Suspension
       if (currentUser.trust_score < 1.0) {
         return {
           success: false,
-          message: 'Reporting privilege suspended due to low Trust Score (< 1.0). Contact terminal administration.',
+          message: 'Reporting privilege suspended due to low Trust Score (< 1.0).',
         };
       }
 
-      // 2. Check Geofence or Active Ride Corridor / Movement Consistency
       if (fromActiveRide) {
         if (!activeRide || activeRide.queue_id !== queueId) {
-          return {
-            success: false,
-            message: 'You are not currently riding this vehicle.',
-          };
+          return { success: false, message: 'You are not currently riding this vehicle.' };
         }
         const proximity = evaluateCorridorProximity({
           userLatLong,
@@ -1053,13 +2038,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
         }
       } else if (!isInsideTerminalGeofence) {
-        return {
-          success: false,
-          message: `GPS Geofence Rejected: You are ${distanceToTerminalMeters}m away from the terminal. Crowdsourced reports require being within 200m (or board the jeepney first).`,
-        };
+        const proximity = evaluateCorridorProximity({
+          userLatLong,
+          route: routeMeta,
+          terminal: terminalMeta,
+          locationSource,
+          isSimulatedInTerminal,
+          selectedTerminalId,
+        });
+        if (proximity.isFarOffRoute) {
+          return {
+            success: false,
+            message: `Location check: You are ${distanceToTerminalMeters}m from the terminal and off the ${routeMeta?.route_code || 'BW'} corridor. Select your stop or board the jeepney first.`,
+          };
+        }
       }
 
-      // 3. Cooldown check (90s per boarded vehicle while riding; 5m per bay/vehicle at terminal)
+      // 3-minute per-vehicle/bay cooldown (or 90s while actively riding)
       if (fromActiveRide) {
         const rideCooldownKey = `ride:${targetQ.queue_id}`;
         const lastRideUpdate = rateLimitMap[rideCooldownKey] || 0;
@@ -1068,20 +2063,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const remainingSec = Math.ceil((RIDE_UPDATE_COOLDOWN_MS - rideElapsed) / 1000);
           return {
             success: false,
-            message: `Anti-spam cooldown: Wait ${Math.floor(remainingSec / 60)}m ${remainingSec % 60}s before sending another seat update on this ride.`,
-          };
-        }
-        // Prevent redundant identical tap spam within 3 minutes
-        if (
-          targetQ.current_occupancy_status === occupancy &&
-          typeof passengerCount !== 'number' &&
-          activeRide?.last_reported_at &&
-          nowMs - new Date(activeRide.last_reported_at).getTime() < 3 * 60 * 1000
-        ) {
-          const label = occupancy === 'Maluwag' ? 'Luwag' : occupancy;
-          return {
-            success: false,
-            message: `Seat status is already ${label}. Tap when occupancy changes along the trip.`,
+            message: `Please wait ${Math.floor(remainingSec / 60)}m ${remainingSec % 60}s before sending another seat update on this ride.`,
           };
         }
       } else {
@@ -1093,12 +2075,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const remainingSec = Math.ceil((REPORT_COOLDOWN_MS - elapsed) / 1000);
           return {
             success: false,
-            message: `Cooldown active: Please wait ${Math.floor(remainingSec / 60)}m ${remainingSec % 60}s before updating this vehicle/bay again.`,
+            message: `3-minute cooldown active: wait ${Math.floor(remainingSec / 60)}m ${remainingSec % 60}s before updating this bay again.`,
           };
         }
       }
 
-      // 4. Run Anomaly & Outlier Guardrail Check
       const anomaly = detectReportAnomaly({
         incomingStatus: occupancy,
         incomingTrust: currentUser.trust_score,
@@ -1117,17 +2098,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         false
       );
 
-      // 5. Points & Trust Score rules (only valid, non-anomaly reports under daily cap earn points)
       const canEarnPoints = !anomaly.isAnomaly && dailyPointsEarned < DAILY_POINTS_CAP;
       const pointsAwarded = canEarnPoints ? POINTS_PER_VALID_REPORT : 0;
 
       const nowIso = new Date(nowMs).toISOString();
+      const reportId = `rep-user-${nowMs}`;
+      const reporterName = fromActiveRide
+        ? `${currentUser.full_name} (On Board)`
+        : currentUser.full_name;
+
       const newReport: Occupancy_Report = {
-        report_id: `rep-user-${nowMs}`,
+        report_id: reportId,
         queue_id: targetQ.queue_id,
         vehicle_id: targetQ.vehicle_id,
         reporter_id: currentUser.user_id,
-        reporter_name: fromActiveRide ? `${currentUser.full_name} (On Board)` : currentUser.full_name,
+        reporter_name: reporterName,
         reporter_type: 'Passenger_Crowdsourced',
         reported_occupancy: occupancy,
         reported_count: passengerCount,
@@ -1144,9 +2129,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
 
       const nextReports = [newReport, ...reports];
-      setReports(nextReports);
+      setLocalReports((prev) => [newReport, ...prev]);
 
-      // 6. Recompute trust-weighted consensus status so low-trust/anomalous reports cannot override higher-trust consensus
+      // Write verified report to Firestore
+      if (firebaseUser) {
+        const fsPayload: Record<string, unknown> = {
+          reportId,
+          queueId: targetQ.queue_id,
+          routeId: targetQ.route_id,
+          vehicleId: targetQ.vehicle_id,
+          terminalId: targetQ.terminal_id,
+          reporterId: firebaseUser.uid,
+          reporterName: reporterName.slice(0, 100),
+          reporterType: 'Passenger_Crowdsourced',
+          reportedOccupancy: occupancy,
+          reporterTrustScore: Math.max(0.5, Math.min(5.0, currentUser.trust_score)),
+          reportWeight: Math.max(0, Math.min(10, reportWeight)),
+          isAnomaly: Boolean(anomaly.isAnomaly),
+          flaggedInaccurate: false,
+          flaggedCount: 0,
+          pointsAwarded,
+          isValid: !anomaly.isAnomaly,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (typeof passengerCount === 'number') {
+          fsPayload.reportedCount = Math.max(0, Math.min(80, Math.round(passengerCount)));
+        }
+        if (anomaly.reason) {
+          fsPayload.anomalyReason = anomaly.reason.slice(0, 240);
+        }
+        void setDoc(doc(db, 'occupancy_reports', reportId), fsPayload).catch((err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes('permission-denied')) {
+            handleFirestoreError(err, OperationType.CREATE, `occupancy_reports/${reportId}`);
+          }
+        });
+      }
+
       const consensus = computeQueueConsensus({
         queueId: targetQ.queue_id,
         fallbackStatus: targetQ.current_occupancy_status,
@@ -1171,7 +2191,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? Math.round(maxCap * 0.65)
           : Math.round(maxCap * 0.25);
 
-      setQueues((prev) =>
+      setLocalQueues((prev) =>
         prev.map((q) =>
           q.queue_id === targetQ.queue_id
             ? {
@@ -1183,7 +2203,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         )
       );
 
-      // 7. Enforce cooldown keys
+      // Update terminal_queues doc in Firestore if it already exists
+      if (firebaseUser && firestoreQueues[targetQ.queue_id]) {
+        void updateDoc(doc(db, 'terminal_queues', targetQ.queue_id), {
+          currentOccupancyStatus: targetStatus,
+          currentPassengerCount: resolvedCount,
+          lastReporterId: firebaseUser.uid,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+
       setRateLimitMap((prev) => ({
         ...prev,
         ...(fromActiveRide
@@ -1191,7 +2220,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : { [targetQ.route_id]: nowMs, [targetQ.vehicle_id]: nowMs }),
       }));
 
-      // 8. Refresh active ride confirmation timestamp & coordinates
       if (fromActiveRide && activeRide && activeRide.queue_id === targetQ.queue_id) {
         persistActiveRide({
           ...activeRide,
@@ -1208,20 +2236,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
 
-      // 9. Update Daily Points & Trust Score only if valid & under daily cap
       if (canEarnPoints) {
-        setDailyPointsEarned((prev) => Math.min(DAILY_POINTS_CAP, prev + POINTS_PER_VALID_REPORT));
+        const nextDailyPts = Math.min(DAILY_POINTS_CAP, dailyPointsEarned + POINTS_PER_VALID_REPORT);
+        const nextTrust = Math.min(5.0, Number((currentUser.trust_score + 0.1).toFixed(1)));
+        setDailyPointsEarned(nextDailyPts);
         setUsers((prev) =>
-          prev.map((u) => {
-            if (u.user_id === currentUser.user_id) {
-              return {
-                ...u,
-                trust_score: Math.min(5.0, Number((u.trust_score + 0.1).toFixed(1))),
-              };
-            }
-            return u;
-          })
+          prev.map((u) =>
+            u.user_id === currentUser.user_id ? { ...u, trust_score: nextTrust } : u
+          )
         );
+        if (firebaseUser) {
+          void updateDoc(doc(db, 'users', firebaseUser.uid), {
+            dailyPointsEarned: nextDailyPts,
+            dailyPointsDate: todayDateKey(),
+            trustScore: nextTrust,
+            updatedAt: serverTimestamp(),
+          }).catch(() => {});
+        }
       }
 
       if (!anomaly.isAnomaly) {
@@ -1230,14 +2261,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             particleCount: 45,
             spread: 55,
             origin: { y: 0.8 },
-            colors: ['#0891B2', '#10B981', '#F59E0B'],
+            colors: ['#0A5A70', '#19D3A2', '#1597B3'],
           });
         } catch {
-          // Confetti fallback
+          // ignore
         }
+        triggerHaptic(15);
         playChime('report');
+        pushToast('Report submitted! Thanks for helping fellow commuters.', 'success');
       } else {
         playChime('bell');
+        pushToast('Outlier report marked unverified to protect consensus.', 'warning');
       }
 
       if (anomaly.isAnomaly) {
@@ -1256,7 +2290,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           success: true,
           isAnomaly: false,
           pointsAwarded: 0,
-          message: `Status updated! Daily point cap (${DAILY_POINTS_CAP}/${DAILY_POINTS_CAP} pts) reached — 0 extra pts awarded.`,
+          message: `Report submitted! Daily cap (${DAILY_POINTS_CAP}/${DAILY_POINTS_CAP} pts) reached.`,
         };
       }
 
@@ -1264,12 +2298,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         success: true,
         isAnomaly: false,
         pointsAwarded,
-        message: fromActiveRide
-          ? `Live ride status updated (${reportWeight.toFixed(2)}x weight)! +${pointsAwarded} pts & +0.1 Trust.`
-          : `Report verified (${reportWeight.toFixed(2)}x weight)! +${pointsAwarded} pts & +0.1 Trust Score.`,
+        message: `Report submitted! +${pointsAwarded} pts & +0.1 Trust Score.`,
       };
     },
     [
+      firebaseUser,
+      pitchModeEnabled,
       queues,
       routes,
       terminals,
@@ -1286,9 +2320,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       users,
       dailyPointsEarned,
       vehicles,
+      firestoreQueues,
       endRide,
       persistActiveRide,
+      triggerHaptic,
       playChime,
+      pushToast,
     ]
   );
 
@@ -1297,14 +2334,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const activeQ = queues.find(
         (q) => q.route_id === routeId && q.dispatch_status === 'Active_Boarding'
       );
-
       if (!activeQ) {
         return {
           success: false,
           message: 'No active vehicle currently boarding for this route right now.',
         };
       }
-
       return submitVehicleOccupancyReport({
         queueId: activeQ.queue_id,
         occupancy,
@@ -1331,10 +2366,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           q.dispatch_status !== 'Cancelled'
       );
       if (!targetQ) {
-        return {
-          success: false,
-          message: 'This vehicle is no longer active for boarding.',
-        };
+        return { success: false, message: 'This vehicle is no longer active for boarding.' };
       }
 
       const routeMeta = routes.find((r) => r.route_id === targetQ.route_id);
@@ -1383,16 +2415,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
 
       setRideReleaseNotice(null);
-      setRideObservedActiveOrDeparted(
-        targetQ.dispatch_status === 'Active_Boarding'
-      );
+      setRideObservedActiveOrDeparted(targetQ.dispatch_status === 'Active_Boarding');
       persistActiveRide(nextRide);
 
       if (targetQ.terminal_id !== selectedTerminalId) {
-        setSelectedTerminalId(targetQ.terminal_id);
+        setSelectedTerminalIdState(targetQ.terminal_id);
       }
 
+      triggerHaptic(15);
       playChime('report');
+      pushToast(`Boarded ${nextRide.plate_number} (${nextRide.route_code}). Tap seats anytime along your trip.`, 'success');
       return {
         success: true,
         message: `Boarded ${nextRide.plate_number} (${nextRide.body_number}) on ${nextRide.route_code}.`,
@@ -1409,7 +2441,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isSimulatedInTerminal,
       selectedTerminalId,
       persistActiveRide,
+      triggerHaptic,
       playChime,
+      pushToast,
     ]
   );
 
@@ -1431,7 +2465,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [activeRide, submitVehicleOccupancyReport]
   );
 
-  // Track active ride status transitions and run safe auto-release fallback
   useEffect(() => {
     if (!activeRide) return;
 
@@ -1447,7 +2480,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    // If vehicle cycled back to empty holding after being Active_Boarding / Departed, trip finished
     if (
       rideObservedActiveOrDeparted &&
       rideQueue.dispatch_status === 'Waiting_In_Holding' &&
@@ -1460,7 +2492,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const rideRoute = routes.find((r) => r.route_id === activeRide.route_id);
     const rideTerminal = terminals.find((t) => t.terminal_id === activeRide.terminal_id);
 
-    // If vehicle was dispatched, auto-release after its expected transit duration + 10m buffer
     if (rideQueue.dispatch_status === 'Departed' && rideQueue.departed_at) {
       const departedAtMs = new Date(rideQueue.departed_at).getTime();
       const transitWindowMs = ((rideRoute?.estimated_transit_minutes || 25) + 10) * 60000;
@@ -1470,14 +2501,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    // Safe session TTL auto-release (75 minutes)
     const lastConfirmedMs = new Date(activeRide.last_confirmed_at || activeRide.boarded_at).getTime();
     if (currentTimeMs - lastConfirmedMs > MAX_RIDE_DURATION_MS) {
       endRide('expired');
       return;
     }
 
-    // Corridor leave auto-release (if user moved far off-route > 1.8km)
     const proximity = evaluateCorridorProximity({
       userLatLong,
       route: rideRoute,
@@ -1503,7 +2532,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     endRide,
   ]);
 
-  // Testing helper: Adjust active user trust score to test low-trust vs high-trust weighting
   const setSimulatedTrustScore = useCallback(
     (score: number) => {
       const clamped = Math.max(0.5, Math.min(5.0, Number(score.toFixed(1))));
@@ -1517,7 +2545,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [currentUser.user_id, playChime]
   );
 
-  // Testing / Safeguard helper: Simulate a contradictory "Tripper" outlier report from a low-trust account
   const simulateTripperReport = useCallback(
     (routeId?: string) => {
       const targetRouteId =
@@ -1546,7 +2573,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         nowMs,
       });
 
-      const isBlockedAsAnomaly = anomaly.isAnomaly || true; // Always mark simulated tripper flip as unverified if conflicting
+      const isBlockedAsAnomaly = anomaly.isAnomaly || true;
       const tripperReport: Occupancy_Report = {
         report_id: `rep-tripper-${nowMs}`,
         queue_id: activeQ.queue_id,
@@ -1569,7 +2596,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
 
       const nextReports = [tripperReport, ...reports];
-      setReports(nextReports);
+      setLocalReports((prev) => [tripperReport, ...prev]);
 
       const consensus = computeQueueConsensus({
         queueId: activeQ.queue_id,
@@ -1581,7 +2608,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const activeVeh = vehicles.find((v) => v.vehicle_id === activeQ.vehicle_id);
       const maxCap = activeVeh ? activeVeh.max_passenger_capacity : 18;
-      setQueues((prev) =>
+      setLocalQueues((prev) =>
         prev.map((q) =>
           q.queue_id === activeQ.queue_id && q.current_occupancy_status !== consensus.consensusStatus
             ? {
@@ -1611,7 +2638,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [routes, selectedTerminalId, queues, reports, users, vehicles, playChime]
   );
 
-  // Flag an inaccurate report, penalize reporter trust (-0.4), revoke points if applicable, and recalculate consensus
   const flagInaccurateReport = useCallback(
     (reportId?: string) => {
       const targetReport = reportId
@@ -1629,10 +2655,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ) || reports.find((r) => !r.flagged_inaccurate && r.reporter_type === 'Passenger_Crowdsourced');
 
       if (!targetReport) {
-        return {
-          success: false,
-          message: 'No active crowdsourced report to flag right now.',
-        };
+        return { success: false, message: 'No active crowdsourced report to flag right now.' };
       }
 
       const nextReports = reports.map((r) =>
@@ -1648,29 +2671,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           : r
       );
-      setReports(nextReports);
 
-      // Penalize reporter trust score (-0.4, min 0.5)
+      setLocalReports((prev) =>
+        prev.map((r) =>
+          r.report_id === targetReport.report_id
+            ? {
+                ...r,
+                flagged_inaccurate: true,
+                flagged_count: (r.flagged_count || 0) + 1,
+                is_valid: false,
+                is_anomaly: true,
+                anomaly_reason: 'Flagged as inaccurate by commuter/moderator',
+                report_weight: 0,
+              }
+            : r
+        )
+      );
+
+      if (firebaseUser && firestoreReports.some((r) => r.report_id === targetReport.report_id)) {
+        void updateDoc(doc(db, 'occupancy_reports', targetReport.report_id), {
+          flaggedInaccurate: true,
+          flaggedCount: (targetReport.flagged_count || 0) + 1,
+          isValid: false,
+          isAnomaly: true,
+          anomalyReason: 'Flagged as inaccurate by commuter/moderator',
+          reportWeight: 0,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+
       setUsers((prev) =>
         prev.map((u) =>
           u.user_id === targetReport.reporter_id
-            ? {
-                ...u,
-                trust_score: Math.max(0.5, Number((u.trust_score - 0.4).toFixed(1))),
-              }
+            ? { ...u, trust_score: Math.max(0.5, Number((u.trust_score - 0.4).toFixed(1))) }
             : u
         )
       );
 
-      // Revoke points if awarded to active user
-      if (
-        targetReport.reporter_id === currentUser.user_id &&
-        (targetReport.points_awarded || 0) > 0
-      ) {
+      if (targetReport.reporter_id === currentUser.user_id && (targetReport.points_awarded || 0) > 0) {
         setDailyPointsEarned((prev) => Math.max(0, prev - (targetReport.points_awarded || 0)));
       }
 
-      // Recalculate consensus for that queue
       const affectedQ = queues.find((q) => q.queue_id === targetReport.queue_id);
       if (affectedQ) {
         const consensus = computeQueueConsensus({
@@ -1682,7 +2723,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
         const veh = vehicles.find((v) => v.vehicle_id === affectedQ.vehicle_id);
         const maxCap = veh ? veh.max_passenger_capacity : 18;
-        setQueues((prev) =>
+        setLocalQueues((prev) =>
           prev.map((q) =>
             q.queue_id === affectedQ.queue_id
               ? {
@@ -1703,15 +2744,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       playChime('bell');
+      pushToast('Report flagged as inaccurate. Consensus recalculated.', 'warning');
       return {
         success: true,
         message: `Flagged ${targetReport.reporter_name || 'report'} as inaccurate (-0.4 Trust). Consensus recalculated.`,
       };
     },
-    [reports, queues, selectedTerminalId, currentUser.user_id, users, vehicles, playChime]
+    [reports, firestoreReports, queues, selectedTerminalId, currentUser.user_id, firebaseUser, users, vehicles, playChime, pushToast]
   );
 
-  // SMS Gateway Shortcode Telemetry Simulator (Section 6)
   const sendSmsCommand = useCallback(
     (rawText: string, senderPhone = '+639178889900') => {
       const clean = rawText.trim().toUpperCase();
@@ -1720,39 +2761,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let isSuccess = false;
       let errorReason: string | undefined;
 
-      // Extract status
       if (clean.includes('PUNO') || clean.includes('FULL')) parsedStatus = 'Puno';
       else if (clean.includes('KALAHATI') || clean.includes('HALF')) parsedStatus = 'Kalahati';
       else if (clean.includes('MALUWAG') || clean.includes('EMPTY')) parsedStatus = 'Maluwag';
 
-      // Find vehicle or bay matching
       let targetQueue: Queue_Entry | undefined;
 
-      // Try matching by Plate or Body Number in active vehicles
       for (const v of vehicles) {
-        if (clean.includes(v.body_number.toUpperCase()) || clean.includes(v.plate_number.replace('-', '').toUpperCase()) || clean.includes(v.plate_number.toUpperCase())) {
+        if (
+          clean.includes(v.body_number.toUpperCase()) ||
+          clean.includes(v.plate_number.replace('-', '').toUpperCase()) ||
+          clean.includes(v.plate_number.toUpperCase())
+        ) {
           parsedIdentifier = v.body_number;
-          targetQueue = queues.find((q) => q.vehicle_id === v.vehicle_id && q.dispatch_status === 'Active_Boarding');
+          targetQueue = queues.find(
+            (q) => q.vehicle_id === v.vehicle_id && q.dispatch_status === 'Active_Boarding'
+          );
           break;
         }
       }
 
-      // Try matching by Bay Number (e.g. "BAY 3")
       if (!targetQueue) {
         const bayMatch = clean.match(/BAY\s*(\d+)/i);
         if (bayMatch) {
           const bayNum = parseInt(bayMatch[1], 10);
           parsedIdentifier = `Bay ${bayNum}`;
           targetQueue = queues.find(
-            (q) => q.terminal_id === selectedTerminalId && q.bay_number === bayNum && q.dispatch_status === 'Active_Boarding'
+            (q) =>
+              q.terminal_id === selectedTerminalId &&
+              q.bay_number === bayNum &&
+              q.dispatch_status === 'Active_Boarding'
           );
         }
       }
 
       if (parsedStatus && targetQueue) {
         isSuccess = true;
-        // Apply status update
-        setQueues((prev) =>
+        setLocalQueues((prev) =>
           prev.map((q) => {
             if (q.queue_id === targetQueue!.queue_id) {
               const veh = vehicles.find((v) => v.vehicle_id === q.vehicle_id);
@@ -1761,17 +2806,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               if (parsedStatus === 'Puno') count = cap;
               if (parsedStatus === 'Kalahati') count = Math.round(cap * 0.6);
               if (parsedStatus === 'Maluwag') count = Math.round(cap * 0.25);
-              return {
-                ...q,
-                current_occupancy_status: parsedStatus!,
-                current_passenger_count: count,
-              };
+              return { ...q, current_occupancy_status: parsedStatus!, current_passenger_count: count };
             }
             return q;
           })
         );
 
-        // Record SMS Occupancy Report
         const smsReport: Occupancy_Report = {
           report_id: `rep-sms-${Date.now()}`,
           queue_id: targetQueue.queue_id,
@@ -1783,7 +2823,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           is_valid: true,
           timestamp: new Date().toISOString(),
         };
-        setReports((prev) => [smsReport, ...prev]);
+        setLocalReports((prev) => [smsReport, ...prev]);
         playChime('bell');
       } else {
         errorReason = !parsedStatus
@@ -1801,7 +2841,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         error_reason: errorReason,
         timestamp: new Date().toISOString(),
       };
-
       setSmsMessages((prev) => [newSms, ...prev]);
 
       return {
@@ -1814,17 +2853,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [vehicles, queues, selectedTerminalId, playChime]
   );
 
-  // Commuter Claimed Vouchers wallet
   const [claimedVouchers, setClaimedVouchers] = useState<string[]>([]);
 
-  // Ad & Voucher clicks
   const recordAdClick = useCallback((campaignId: string) => {
     setAds((prev) =>
       prev.map((a) => (a.campaign_id === campaignId ? { ...a, click_count: a.click_count + 1 } : a))
     );
   }, []);
 
-  // Claim voucher by commuter
   const claimVoucher = useCallback(
     (campaignId: string) => {
       setClaimedVouchers((prev) => (prev.includes(campaignId) ? prev : [...prev, campaignId]));
@@ -1845,18 +2881,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           particleCount: 40,
           spread: 50,
           origin: { y: 0.7 },
-          colors: ['#0891B2', '#F59E0B', '#10B981'],
+          colors: ['#0A5A70', '#19D3A2', '#F59E0B'],
         });
       } catch {
-        // Fallback
+        // ignore
       }
 
+      triggerHaptic(15);
       playChime('report');
+      pushToast('Perk voucher saved to your wallet!', 'success');
     },
-    [playChime]
+    [triggerHaptic, playChime, pushToast]
   );
 
-  // Add new merchant & voucher along route
   const addMerchantVoucher = useCallback(
     (
       newVoucher: Omit<
@@ -1872,7 +2909,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         impression_count: 0,
         redemption_count: 0,
       };
-
       setAds((prev) => [createdAd, ...prev]);
       playChime('bell');
       return createdAd;
@@ -1880,13 +2916,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [playChime]
   );
 
-  // Emergency Pause
   const toggleEmergencyPause = useCallback(() => {
     setIsEmergencyPaused((p) => !p);
     playChime('bell');
   }, [playChime]);
 
-  // Auto simulation ticker & Realistic Corridor Presets
   const toggleAutoSimulation = useCallback(() => {
     setIsAutoSimulationActive((p) => !p);
     playChime('click');
@@ -1896,11 +2930,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (preset: SimulationPreset) => {
       setSimulationPreset(preset);
       const now = Date.now();
-
-      const presetTargets: Record<
-        SimulationPreset,
-        Record<string, { pax: number; etaMins: number }>
-      > = {
+      const presetTargets: Record<SimulationPreset, Record<string, { pax: number; etaMins: number }>> = {
         steady: {
           'q-bau-01': { pax: 10, etaMins: 6 },
           'q-bau-03': { pax: 8, etaMins: 7 },
@@ -1929,10 +2959,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           'q-bat-03': { pax: 46, etaMins: 2 },
         },
       };
-
       const targets = presetTargets[preset];
 
-      setQueues((prev) =>
+      setLocalQueues((prev) =>
         prev.map((q) => {
           const veh = vehicles.find((v) => v.vehicle_id === q.vehicle_id);
           const max = veh ? veh.max_passenger_capacity : 18;
@@ -1941,21 +2970,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (target) {
             const clamped = Math.min(max, Math.max(0, target.pax));
             const ratio = clamped / max;
-            const status: OccupancyStatus =
-              ratio > 0.8 ? 'Puno' : ratio > 0.4 ? 'Kalahati' : 'Maluwag';
-
+            const status: OccupancyStatus = ratio > 0.8 ? 'Puno' : ratio > 0.4 ? 'Kalahati' : 'Maluwag';
             return {
               ...q,
               dispatch_status: 'Active_Boarding',
               position_in_queue: 1,
               current_passenger_count: clamped,
               current_occupancy_status: status,
-              estimated_dispatch_time: new Date(
-                now + Math.round(target.etaMins * 60000)
-              ).toISOString(),
+              estimated_dispatch_time: new Date(now + Math.round(target.etaMins * 60000)).toISOString(),
             };
           }
-
           if (q.dispatch_status === 'Next_In_Line') {
             return {
               ...q,
@@ -1964,7 +2988,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               estimated_dispatch_time: new Date(now + 1000 * 60 * 11).toISOString(),
             };
           }
-
           if (q.dispatch_status === 'Waiting_In_Holding' || q.dispatch_status === 'Departed') {
             return {
               ...q,
@@ -1975,20 +2998,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               estimated_dispatch_time: new Date(now + 1000 * 60 * 18).toISOString(),
             };
           }
-
           return q;
         })
       );
 
-      if (preset !== 'steady') {
-        setIsAutoSimulationActive(true);
-      }
+      if (preset !== 'steady') setIsAutoSimulationActive(true);
       playChime('bell');
     },
     [vehicles, playChime]
   );
 
-  // Reset all demo queues, reports, vouchers, cooldowns, and simulation flags cleanly
   const resetDemoData = useCallback(() => {
     const now = Date.now();
     const etaOffsetsMins: Record<string, number> = {
@@ -2012,30 +3031,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       'q-bat-03b': 18,
     };
 
-    setQueues(
+    setLocalQueues(
       INITIAL_QUEUES.map((q) => ({
         ...q,
-        estimated_dispatch_time: new Date(
-          now + (etaOffsetsMins[q.queue_id] ?? 8) * 60000
-        ).toISOString(),
+        estimated_dispatch_time: new Date(now + (etaOffsetsMins[q.queue_id] ?? 8) * 60000).toISOString(),
         joined_queue_at: new Date(now - 5 * 60000).toISOString(),
       }))
     );
 
-    setReports([
-      {
-        ...INITIAL_REPORTS[0],
-        timestamp: new Date(now - 25 * 1000).toISOString(),
-      },
-      {
-        ...INITIAL_REPORTS[1],
-        timestamp: new Date(now - 2 * 60000).toISOString(),
-      },
-      {
-        ...INITIAL_REPORTS[2],
-        timestamp: new Date(now - 3 * 60000).toISOString(),
-      },
-    ]);
+    setLocalReports(
+      INITIAL_REPORTS.map((r, i) => ({
+        ...r,
+        timestamp: new Date(now - (i === 6 ? 26 * 60000 : (i + 1) * 90000)).toISOString(),
+      }))
+    );
 
     setAds(INITIAL_ADS);
     setUsers(INITIAL_USERS);
@@ -2045,7 +3054,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsEmergencyPaused(false);
     setIsAutoSimulationActive(false);
     setSimulationPreset('steady');
-    setSelectedTerminalId('term-bauan-pob');
+    setSelectedTerminalIdState('term-bauan-pob');
     setActiveBayNumber(1);
     setSelectedMapBay(1);
     setLocationSource('simulated');
@@ -2062,9 +3071,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setRideObservedActiveOrDeparted(false);
     persistOfflineCorridorStops();
     playChime('bell');
-  }, [persistActiveRide, playChime]);
+    pushToast('Demo queues, cooldowns & reports restored.', 'info');
+  }, [persistActiveRide, playChime, pushToast]);
 
-  // Traffic & Congestion Hotspots Derived Telemetry & Auto-Refresh (60s <= 2 mins)
   const setShowTrafficLayer = useCallback((show: boolean) => {
     setShowTrafficLayerState(show);
     setTrafficUpdatedAtMs(Date.now());
@@ -2074,17 +3083,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (mode: TrafficSimulationMode) => {
       setTrafficSimModeState(mode);
       setTrafficUpdatedAtMs(Date.now());
-      setTrafficApiStatus(mode === 'auto' ? (Object.keys(liveRoutesTraffic).length > 0 ? 'live' : 'simulated') : 'simulated');
+      setTrafficApiStatus(
+        mode === 'auto' ? (Object.keys(liveRoutesTraffic).length > 0 ? 'live' : 'simulated') : 'simulated'
+      );
       playChime('click');
     },
     [liveRoutesTraffic, playChime]
   );
 
   const updateLiveRoutesTraffic = useCallback((summary: RouteLiveTrafficSummary) => {
-    setLiveRoutesTraffic((prev) => ({
-      ...prev,
-      [summary.corridorLeg]: summary,
-    }));
+    setLiveRoutesTraffic((prev) => ({ ...prev, [summary.corridorLeg]: summary }));
     setTrafficUpdatedAtMs(summary.fetchedAtMs || Date.now());
   }, []);
 
@@ -2154,7 +3162,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [playChime]
   );
 
-  // Auto-refresh hotspot rankings every 60s (meets <= 2m cadence)
   useEffect(() => {
     const timer = setInterval(() => {
       const now = Date.now();
@@ -2164,7 +3171,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => clearInterval(timer);
   }, []);
 
-  // Save TrafficSnapshot every 5 mins for time-of-day pattern charts & LGU export
   useEffect(() => {
     const interval = setInterval(() => {
       const now = new Date();
@@ -2194,33 +3200,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (!isAutoSimulationActive || isEmergencyPaused) return;
-
     const tickMs =
-      simulationPreset === 'rush_hour'
-        ? 1800
-        : simulationPreset === 'transfer_peak'
-        ? 2300
-        : 3000;
+      simulationPreset === 'rush_hour' ? 1800 : simulationPreset === 'transfer_peak' ? 2300 : 3000;
 
     const interval = setInterval(() => {
       const now = Date.now();
-
-      setQueues((prev) => {
+      setLocalQueues((prev) => {
         const activeList = prev.filter((q) => q.dispatch_status === 'Active_Boarding');
         if (activeList.length === 0) return prev;
 
-        // Weighted selection during Transfer Peak favors Bay 1, Bay 4, and Grand Terminal bays
         let pool = activeList;
         if (simulationPreset === 'transfer_peak') {
           const transferFocused = activeList.filter(
-            (q) =>
-              q.bay_number === 1 ||
-              q.bay_number === 4 ||
-              q.terminal_id === 'term-batangas-grand'
+            (q) => q.bay_number === 1 || q.bay_number === 4 || q.terminal_id === 'term-batangas-grand'
           );
-          if (transferFocused.length > 0 && Math.random() < 0.72) {
-            pool = transferFocused;
-          }
+          if (transferFocused.length > 0 && Math.random() < 0.72) pool = transferFocused;
         }
 
         const target = pool[Math.floor(Math.random() * pool.length)];
@@ -2229,8 +3223,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const isPassingRoute = Boolean(routeMeta?.is_passing_corridor);
         const max = veh ? veh.max_passenger_capacity : 18;
         const currentEtaMs = new Date(target.estimated_dispatch_time).getTime();
-        const isReadyToDepart =
-          target.current_passenger_count >= max || currentEtaMs - now <= 15000;
+        const isReadyToDepart = target.current_passenger_count >= max || currentEtaMs - now <= 15000;
 
         const baseHoldMs =
           simulationPreset === 'rush_hour'
@@ -2239,7 +3232,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ? 6 * 60000
             : 8 * 60000;
 
-        // Smooth bay turnover when vehicle reaches full capacity or departure window
         if (isReadyToDepart) {
           const nextInLine = prev.find(
             (q) =>
@@ -2253,8 +3245,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               q.bay_number === target.bay_number &&
               q.dispatch_status === 'Waiting_In_Holding'
           );
-
-          // Passing BW-04 (Lemery) / BW-05 (Mabini) units arrive already carrying onboard riders (~35%-50%)
           const passingPreloadCount = Math.min(
             max - 2,
             Math.max(4, Math.round(max * (simulationPreset === 'rush_hour' ? 0.55 : 0.38)))
@@ -2265,15 +3255,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ? passingPreloadCount
               : Math.min(max, simulationPreset === 'rush_hour' ? 3 : 1);
             const promotedStatus: OccupancyStatus =
-              promotedPax / max > 0.8
-                ? 'Puno'
-                : promotedPax / max > 0.4
-                ? 'Kalahati'
-                : 'Maluwag';
+              promotedPax / max > 0.8 ? 'Puno' : promotedPax / max > 0.4 ? 'Kalahati' : 'Maluwag';
 
             return prev.map((q) => {
               if (q.queue_id === target.queue_id) {
-                // Recycle departed unit cleanly to holding bay so simulation loops continuously
                 return {
                   ...q,
                   dispatch_status: 'Waiting_In_Holding',
@@ -2305,16 +3290,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             });
           }
 
-          // Single-unit bay turnover (e.g., passing corridor buses & return bays)
-          const initialArrivalPax = isPassingRoute
-            ? passingPreloadCount
-            : Math.max(1, Math.round(max * 0.12));
+          const initialArrivalPax = isPassingRoute ? passingPreloadCount : Math.max(1, Math.round(max * 0.12));
           const initialStatus: OccupancyStatus =
-            initialArrivalPax / max > 0.8
-              ? 'Puno'
-              : initialArrivalPax / max > 0.4
-              ? 'Kalahati'
-              : 'Maluwag';
+            initialArrivalPax / max > 0.8 ? 'Puno' : initialArrivalPax / max > 0.4 ? 'Kalahati' : 'Maluwag';
           return prev.map((q) =>
             q.queue_id === target.queue_id
               ? {
@@ -2327,7 +3305,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           );
         }
 
-        // Smooth boarding increment scaled by vehicle size and preset
         const isBus = veh?.vehicle_type === 'Provincial_Bus';
         const stepSize =
           simulationPreset === 'rush_hour'
@@ -2346,14 +3323,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         const nextCount = Math.min(max, target.current_passenger_count + stepSize);
         const ratio = nextCount / max;
-        const nextStatus: OccupancyStatus =
-          ratio > 0.8 ? 'Puno' : ratio > 0.4 ? 'Kalahati' : 'Maluwag';
-
+        const nextStatus: OccupancyStatus = ratio > 0.8 ? 'Puno' : ratio > 0.4 ? 'Kalahati' : 'Maluwag';
         const remainingRatio = Math.max(0, (max - nextCount) / max);
-        const targetEtaOffsetMs =
-          nextCount >= max
-            ? 14000
-            : Math.max(30000, Math.round(remainingRatio * baseHoldMs));
+        const targetEtaOffsetMs = nextCount >= max ? 14000 : Math.max(30000, Math.round(remainingRatio * baseHoldMs));
         const currentRemainingMs = Math.max(0, currentEtaMs - now);
         const smoothedOffsetMs =
           nextCount >= max
@@ -2378,7 +3350,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => clearInterval(interval);
   }, [isAutoSimulationActive, isEmergencyPaused, simulationPreset, vehicles, routes]);
 
-  // Compute Route Composites with Weighted Occupancy & Geofenced Ads
   const routeComposites: RouteQueueComposite[] = useMemo(() => {
     const terminalRoutes = routes.filter((r) => r.terminal_id === selectedTerminalId);
 
@@ -2401,7 +3372,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         (q) => q.route_id === route.route_id && q.dispatch_status === 'Waiting_In_Holding'
       ).length;
 
-      // Compute trust-weighted confidence, report count, recency, and anomaly status
       const consensus = activeQueue
         ? computeQueueConsensus({
             queueId: activeQueue.queue_id,
@@ -2413,20 +3383,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : {
             consensusStatus: 'Maluwag' as OccupancyStatus,
             confidenceLevel: 'low' as const,
-            confidenceScore: 0.62,
+            confidenceScore: 0.55,
             source: 'estimated' as const,
             reportCount: 0,
             validReportCount: 0,
-            updatedAgoText: '3m ago',
-            text: 'Estimated by schedule · 0 reports',
+            updatedAgoText: 'No reports yet',
+            isStale: false,
+            lastReportAgeMinutes: null,
+            text: 'No active reports yet · Be the first to report',
             hasUnverifiedAnomaly: false,
             anomalyNote: undefined,
           };
 
-      // Geofenced Ad trigger (Workflow #3: Commuter within geofence and active ad available)
       const matchingAd = ads.find((a) => a.terminal_id === selectedTerminalId && a.is_active);
-
-      // Route-specific along-the-route merchant vouchers
       const routeVouchers = ads.filter((a) => a.route_id === route.route_id && a.is_active);
 
       return {
@@ -2443,6 +3412,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           updatedAgoText: consensus.updatedAgoText,
           reportCount: consensus.reportCount,
           confidenceLevel: consensus.confidenceLevel,
+          isStale: consensus.isStale,
+          lastReportAgeMinutes: consensus.lastReportAgeMinutes,
           hasUnverifiedAnomaly: consensus.hasUnverifiedAnomaly,
           anomalyNote: consensus.anomalyNote,
         },
@@ -2455,20 +3426,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
+        authReady,
+        firebaseUser,
         currentUser,
         authSession,
-        devBypassEnabled,
-        setDevBypassEnabled,
+        portalAccessRequest,
+        pendingPortalRequests,
+        pitchModeEnabled,
+        setPitchModeEnabled,
+        devBypassEnabled: pitchModeEnabled,
+        setDevBypassEnabled: setPitchModeEnabled,
         isLoginModalOpen,
         loginModalRole,
         openLoginModal,
         closeLoginModal,
+        isSettingsModalOpen,
+        openSettingsModal,
+        closeSettingsModal,
         isAuthenticatedForRole,
         requestRoleSwitch,
+        signInWithGoogle,
+        signInWithEmailPassword,
+        registerWithEmailPassword,
+        sendVerificationEmailAction,
+        sendPasswordResetAction,
+        sendDispatcherOtp,
+        verifyDispatcherOtp,
+        submitPortalAccessRequest,
+        reviewPortalAccessRequest,
+        updateProfileDisplayName,
         signInWithCredentials,
         quickDemoSignIn,
         signOut,
         switchRole,
+        currentPath,
+        portalPreferredRole,
+        navigateTo,
+        toasts,
+        pushToast,
+        dismissToast,
+        triggerHaptic,
+        isHydratingRoutes,
+        searchQuery,
+        setSearchQuery,
+        isSearchSheetOpen,
+        setIsSearchSheetOpen,
+        isQuickReportSheetOpen,
+        setIsQuickReportSheetOpen,
         selectedTerminalId,
         setSelectedTerminalId,
         activeTerminal,

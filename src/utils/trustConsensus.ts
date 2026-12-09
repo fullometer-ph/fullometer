@@ -2,7 +2,8 @@ import { OccupancyStatus, Occupancy_Report, ReporterType, User } from '../types'
 
 export const DAILY_POINTS_CAP = 50;
 export const POINTS_PER_VALID_REPORT = 10;
-export const REPORT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes per vehicle/bay
+export const REPORT_COOLDOWN_MS = 3 * 60 * 1000; // 3 minutes per vehicle/bay
+export const DECAY_THRESHOLD_MINUTES = 20; // After 20 mins, status decays to "Needs Update"
 
 const OCCUPANCY_NUMERIC: Record<OccupancyStatus, number> = {
   Maluwag: 0.25,
@@ -203,9 +204,19 @@ export interface WeightedConsensusResult {
   reportCount: number;
   validReportCount: number;
   updatedAgoText: string;
+  isStale: boolean;
+  lastReportAgeMinutes: number | null;
   text: string;
   hasUnverifiedAnomaly: boolean;
   anomalyNote?: string;
+}
+
+export function formatRelativeMinutes(diffSeconds: number): string {
+  if (diffSeconds < 60) return 'just now';
+  const mins = Math.floor(diffSeconds / 60);
+  if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'} ago`;
+  const hrs = Math.floor(mins / 60);
+  return `${hrs} hr${hrs === 1 ? '' : 's'} ago`;
 }
 
 export function computeQueueConsensus(params: {
@@ -225,12 +236,14 @@ export function computeQueueConsensus(params: {
     return {
       consensusStatus: fallbackStatus,
       confidenceLevel: 'low',
-      confidenceScore: 0.62,
+      confidenceScore: 0.55,
       source: 'estimated',
       reportCount: 0,
       validReportCount: 0,
-      updatedAgoText: '3m ago',
-      text: 'Estimated by schedule · 0 reports',
+      updatedAgoText: 'No reports yet',
+      isStale: false,
+      lastReportAgeMinutes: null,
+      text: 'No active reports yet · Be the first to report',
       hasUnverifiedAnomaly: false,
     };
   }
@@ -245,7 +258,8 @@ export function computeQueueConsensus(params: {
     Math.floor((nowMs - new Date(latestAny.timestamp).getTime()) / 1000)
   );
   const diffMinutes = Math.floor(diffSeconds / 60);
-  const updatedAgoText = diffSeconds < 60 ? 'just now' : `${diffMinutes}m ago`;
+  const updatedAgoText = formatRelativeMinutes(diffSeconds);
+  const isStale = diffMinutes >= DECAY_THRESHOLD_MINUTES;
 
   let weightedSum = 0;
   let totalWeight = 0;
@@ -284,7 +298,6 @@ export function computeQueueConsensus(params: {
     consensusStatus = mean > 0.78 ? 'Puno' : mean > 0.43 ? 'Kalahati' : 'Maluwag';
   }
 
-  // Determine confidence level and score
   const recentValidCount = validReports.filter(
     (r) => (nowMs - new Date(r.timestamp).getTime()) / 60000 <= 30
   ).length;
@@ -299,31 +312,33 @@ export function computeQueueConsensus(params: {
   let confidenceLevel: 'high' | 'medium' | 'low' = 'low';
   let text = 'Estimated by schedule';
 
-  if (validReports.length === 0 && unflaggedReports.length > 0) {
-    // Only unverified/low-trust or flagged reports exist
+  if (isStale) {
+    source = hasDispatcher || hasSms ? 'dispatcher' : 'crowdsourced';
+    confidenceScore = 0.35;
+    confidenceLevel = 'low';
+    text = `Needs Update · Last report ${updatedAgoText}`;
+  } else if (validReports.length === 0 && unflaggedReports.length > 0) {
     source = 'crowdsourced';
     confidenceScore = 0.42;
     confidenceLevel = 'low';
-    text = `Unverified report (${updatedAgoText}) · Low confidence`;
+    text = `Updated ${updatedAgoText} · 1 unverified commuter report`;
   } else if (hasDispatcher) {
     source = 'dispatcher';
     confidenceScore = 0.98;
     confidenceLevel = 'high';
-    text = `Dispatcher verified · ${validReports.length} report${validReports.length === 1 ? '' : 's'} (${updatedAgoText})`;
+    text = `Dispatcher verified · Updated ${updatedAgoText}`;
   } else if (hasSms) {
     source = 'dispatcher';
     confidenceScore = 0.94;
     confidenceLevel = 'high';
-    text = `Driver SMS verified · ${validReports.length} report${validReports.length === 1 ? '' : 's'} (${updatedAgoText})`;
+    text = `Driver SMS verified · Updated ${updatedAgoText}`;
   } else if (recentValidCount > 0) {
     source = 'crowdsourced';
     const avgWeight = totalWeight / Math.max(1, recentValidCount);
     confidenceScore = Math.min(0.95, Number((0.58 + Math.min(0.35, totalWeight * 0.14)).toFixed(2)));
     confidenceLevel =
       totalWeight >= 1.5 || recentValidCount >= 2 ? 'high' : avgWeight >= 0.9 ? 'medium' : 'low';
-    text = `${recentValidCount} report${recentValidCount === 1 ? '' : 's'} · ${
-      confidenceLevel === 'high' ? 'High confidence' : confidenceLevel === 'medium' ? 'Verified' : 'Low confidence'
-    } (${updatedAgoText})`;
+    text = `Based on ${recentValidCount} recent commuter report${recentValidCount === 1 ? '' : 's'} · Updated ${updatedAgoText}`;
   }
 
   return {
@@ -334,6 +349,8 @@ export function computeQueueConsensus(params: {
     reportCount: unflaggedReports.length,
     validReportCount: validReports.length,
     updatedAgoText,
+    isStale,
+    lastReportAgeMinutes: diffMinutes,
     text,
     hasUnverifiedAnomaly,
     anomalyNote: latestAnomaly?.anomaly_reason,

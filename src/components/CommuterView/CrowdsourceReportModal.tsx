@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { OccupancyStatus } from '../../types';
 import { getTrustTierInfo, REPORT_COOLDOWN_MS } from '../../utils/trustConsensus';
 import { RIDE_UPDATE_COOLDOWN_MS } from '../../utils/rideMatching';
-import { X, CheckCircle2, Sparkles, AlertCircle } from 'lucide-react';
+import { X, CheckCircle2, Sparkles, AlertCircle, LogIn } from 'lucide-react';
 
 interface CrowdsourceReportModalProps {
   routeId: string;
@@ -29,6 +29,9 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
     rateLimitMap,
     dailyPointsEarned,
     dailyPointsCap,
+    firebaseUser,
+    pitchModeEnabled,
+    openLoginModal,
   } = useApp();
 
   const route = routes.find((r) => r.route_id === routeId);
@@ -51,8 +54,10 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
     isWarning?: boolean;
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const trustTier = getTrustTierInfo(currentUser.trust_score);
+  const requiresCommuterSignIn = !firebaseUser && !pitchModeEnabled;
 
   // Check per-bay AND per-vehicle rate limit status (or 90s active ride cooldown)
   const routeCooldown = rateLimitMap[routeId] || 0;
@@ -60,9 +65,15 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
   const rideCooldown = activeQ ? rateLimitMap[`ride:${activeQ.queue_id}`] || 0 : 0;
   const lastReportTime = isFromActiveRide ? rideCooldown : Math.max(routeCooldown, vehCooldown);
   const activeCooldownMs = isFromActiveRide ? RIDE_UPDATE_COOLDOWN_MS : REPORT_COOLDOWN_MS;
-  const elapsed = Date.now() - lastReportTime;
+  const elapsed = nowMs - lastReportTime;
   const isRateLimited = lastReportTime > 0 && elapsed < activeCooldownMs;
   const remainingSec = Math.max(0, Math.ceil((activeCooldownMs - elapsed) / 1000));
+
+  useEffect(() => {
+    if (!isRateLimited) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [isRateLimited]);
 
   const handleSelectStatus = (status: OccupancyStatus) => {
     setSelectedStatus(status);
@@ -301,10 +312,27 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
               Your Trust Score: <strong className="text-cyan-900">{currentUser.trust_score.toFixed(1)}/5.0</strong> ({trustTier.label} · <strong>{trustTier.multiplierText}</strong> weight). Daily points: <strong>{dailyPointsEarned}/{dailyPointsCap} pts</strong>.
             </p>
             <p className="text-[10px] text-cyan-800/90">
-              5-minute per-vehicle/bay cooldown prevents spam. Conflicting outliers are flagged unverified (0 pts).
+              3-minute per-vehicle/bay cooldown prevents spam. Conflicting outliers are flagged unverified (0 pts).
             </p>
           </div>
         </div>
+
+        {/* Sign-in prompt when browsing as Guest */}
+        {requiresCommuterSignIn && (
+          <div className="mt-4 p-3 rounded-xl bg-[#EAF6F8] border border-[#1597B3]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-[#0A5A70] font-semibold">
+              Sign in as a commuter to submit verified occupancy updates and earn trust points.
+            </span>
+            <button
+              type="button"
+              onClick={() => openLoginModal('Commuter')}
+              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0A5A70] hover:bg-[#08485A] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In</span>
+            </button>
+          </div>
+        )}
 
         {/* Status / Error feedback */}
         {statusMessage && (
@@ -322,8 +350,8 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
         )}
 
         {isRateLimited && !statusMessage && (
-          <div className="mt-3 p-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs text-center">
-            Cooldown active: {Math.floor(remainingSec / 60)}m {remainingSec % 60}s remaining before next submission.
+          <div className="mt-3 p-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs text-center font-mono tabular-nums font-bold">
+            Cooldown active: {Math.floor(remainingSec / 60)}m {String(remainingSec % 60).padStart(2, '0')}s remaining before next submission.
           </div>
         )}
 

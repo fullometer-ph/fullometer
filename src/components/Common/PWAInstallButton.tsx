@@ -88,7 +88,7 @@ export const PWAInstallButton: React.FC = () => {
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl text-[#1E293B]">
             <div className="flex items-center gap-3 mb-4">
               <img
-                src="/favicon.ico"
+                src={`${import.meta.env.BASE_URL}favicon.ico`}
                 alt="FullOMeter"
                 className="h-10 w-10 object-contain rounded-xl shrink-0 shadow-xs"
               />

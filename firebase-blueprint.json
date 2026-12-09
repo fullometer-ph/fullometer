@@ -1,0 +1,390 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public/operational user profile and commuter trust/preferences (PII excluded)",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Commuter", "Dispatcher", "Coop_Admin", "LGU_Analyst", "System_Admin"],
+          "maxLength": 24
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["approved", "pending", "rejected"],
+          "maxLength": 16
+        },
+        "assignedTerminalId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "coopId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "trustScore": {
+          "type": "number"
+        },
+        "dailyPointsEarned": {
+          "type": "integer"
+        },
+        "dailyPointsDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "favoriteRouteIds": {
+          "type": "array"
+        },
+        "favoriteStopIds": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "role",
+        "approvalStatus",
+        "trustScore",
+        "dailyPointsEarned",
+        "dailyPointsDate",
+        "favoriteRouteIds",
+        "favoriteStopIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated PII contact record (email and phone number) accessible only to owner or admin",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "provider", "updatedAt"]
+    },
+    "PortalAccessRequest": {
+      "title": "PortalAccessRequest",
+      "description": "Restricted operator/LGU portal access request reviewed by System Admin",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "applicantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "requestedRole": {
+          "type": "string",
+          "enum": ["Dispatcher", "Coop_Admin", "LGU_Analyst", "System_Admin"],
+          "maxLength": 24
+        },
+        "assignedTerminalId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "maxLength": 16
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "applicantName",
+        "requestedRole",
+        "assignedTerminalId",
+        "organization",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OccupancyReport": {
+      "title": "OccupancyReport",
+      "description": "Verified commuter or dispatcher seat occupancy report along BW Line corridor",
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "queueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "routeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vehicleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "terminalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "reporterType": {
+          "type": "string",
+          "enum": ["Dispatcher_Verified", "Passenger_Crowdsourced", "SMS_Shortcode"],
+          "maxLength": 32
+        },
+        "reportedOccupancy": {
+          "type": "string",
+          "enum": ["Maluwag", "Kalahati", "Puno"],
+          "maxLength": 16
+        },
+        "reportedCount": {
+          "type": "integer"
+        },
+        "reporterTrustScore": {
+          "type": "number"
+        },
+        "reportWeight": {
+          "type": "number"
+        },
+        "isAnomaly": {
+          "type": "boolean"
+        },
+        "anomalyReason": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "flaggedInaccurate": {
+          "type": "boolean"
+        },
+        "flaggedCount": {
+          "type": "integer"
+        },
+        "pointsAwarded": {
+          "type": "integer"
+        },
+        "isValid": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reportId",
+        "queueId",
+        "routeId",
+        "vehicleId",
+        "terminalId",
+        "reporterId",
+        "reporterName",
+        "reporterType",
+        "reportedOccupancy",
+        "isValid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TerminalQueue": {
+      "title": "TerminalQueue",
+      "description": "Live terminal bay queue and occupancy status for a vehicle",
+      "type": "object",
+      "properties": {
+        "queueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "terminalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "routeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vehicleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bayNumber": {
+          "type": "integer"
+        },
+        "positionInQueue": {
+          "type": "integer"
+        },
+        "dispatchStatus": {
+          "type": "string",
+          "enum": ["Waiting_In_Holding", "Active_Boarding", "Next_In_Line", "Departed", "Cancelled"],
+          "maxLength": 24
+        },
+        "currentOccupancyStatus": {
+          "type": "string",
+          "enum": ["Maluwag", "Kalahati", "Puno"],
+          "maxLength": 16
+        },
+        "currentPassengerCount": {
+          "type": "integer"
+        },
+        "estimatedDispatchTime": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastReporterId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "queueId",
+        "terminalId",
+        "routeId",
+        "vehicleId",
+        "bayNumber",
+        "positionInQueue",
+        "dispatchStatus",
+        "currentOccupancyStatus",
+        "currentPassengerCount",
+        "estimatedDispatchTime",
+        "updatedAt"
+      ]
+    },
+    "ConnectionTest": {
+      "title": "ConnectionTest",
+      "description": "Read-only connection probe document",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": ["ok"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User operational profile (role, trust score, saved route/stop IDs, no PII)"
+    },
+    "/users/{uid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Isolated PII contact doc (email/phone) restricted to owner and System Admin"
+    },
+    "/portal_access_requests/{uid}": {
+      "schema": { "$ref": "#/entities/PortalAccessRequest" },
+      "description": "Staff portal access applications (Dispatcher, Co-op, LGU, Admin) pending approval"
+    },
+    "/occupancy_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/OccupancyReport" },
+      "description": "Live occupancy reports along BW Line terminals and corridor"
+    },
+    "/terminal_queues/{queueId}": {
+      "schema": { "$ref": "#/entities/TerminalQueue" },
+      "description": "Live bay queue entries and active vehicle occupancy state"
+    },
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/ConnectionTest" },
+      "description": "Startup Firestore server connectivity check document"
+    }
+  }
+}
