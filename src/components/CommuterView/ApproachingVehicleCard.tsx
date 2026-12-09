@@ -25,7 +25,6 @@ interface ApproachingVehicleCardProps {
   currentTimeMs: number;
   updatedAgoText?: string;
   confidenceInfo?: RouteQueueComposite['confidenceScore'];
-  routeHasReports?: boolean;
   isClosest?: boolean;
   distanceToUserMeters?: number;
   etaToUserMinutes?: number;
@@ -70,7 +69,6 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
   currentTimeMs,
   updatedAgoText,
   confidenceInfo,
-  routeHasReports = false,
   isClosest = false,
   distanceToUserMeters,
   etaToUserMinutes,
@@ -110,14 +108,11 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
       (r) => r.queue_id === queueEntry.queue_id && !r.flagged_inaccurate
     );
     if (queueReports.length === 0) {
-      const emptyOrStagedText = routeHasReports
-        ? 'Staged in queue · Route reports active'
-        : `No active reports on ${route.route_code || 'this route'} right now — be the first to report`;
       return {
-        text: emptyOrStagedText,
-        score: routeHasReports ? 0.68 : 0.62,
+        text: `No active reports on ${route.route_code || 'this route'} right now — be the first to report`,
+        score: 0.62,
         source: 'estimated' as const,
-        updatedAgoText: updatedAgoText || 'Staged',
+        updatedAgoText: updatedAgoText || 'No reports yet',
         reportCount: 0,
         confidenceLevel: 'low' as const,
         hasUnverifiedAnomaly: false,
@@ -148,7 +143,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
       isStale: isStaleReport,
       lastReportAgeMinutes: ageMins,
     };
-  }, [confidenceInfo, reports, queueEntry.queue_id, route.route_code, routeHasReports, currentTimeMs, updatedAgoText]);
+  }, [confidenceInfo, reports, queueEntry.queue_id, route.route_code, currentTimeMs, updatedAgoText]);
 
   const maxCap = vehicle?.max_passenger_capacity || 18;
   const paxCount = queueEntry.current_passenger_count;
@@ -214,14 +209,14 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
 
   return (
     <article
-      className={`rounded-2xl bg-white p-4 sm:p-4.5 transition-all space-y-3 ${
+      className={`rounded-2xl bg-white p-4 transition-all space-y-3 ${
         isBoarded
           ? 'border-2 border-emerald-600 shadow-sm ring-2 ring-emerald-100'
           : isBoarding
-          ? 'border-2 border-[#1597B3] shadow-sm'
+          ? 'border-2 border-cyan-600 shadow-sm'
           : isClosest
-          ? 'border-2 border-cyan-500/70 shadow-xs'
-          : 'border border-slate-200/90 hover:border-[#1597B3]/60 shadow-2xs'
+          ? 'border-2 border-cyan-500/80 shadow-xs'
+          : 'border border-slate-200 hover:border-cyan-300'
       }`}
     >
       {/* Top Row: Queue Order + Arrival/ETA + Plate Number + Occupancy Badge */}
@@ -383,9 +378,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
             )}
             <span>
               {cardConfidence.reportCount === 0
-                ? routeHasReports
-                  ? 'Staged next in bay · Queue schedule'
-                  : `No active reports on ${route.route_code || 'this route'} right now`
+                ? `No active reports on ${route.route_code || 'this route'} right now`
                 : cardConfidence.isStale
                 ? `Needs update · Last report ${cardConfidence.updatedAgoText}`
                 : `Based on ${cardConfidence.reportCount} recent report${
