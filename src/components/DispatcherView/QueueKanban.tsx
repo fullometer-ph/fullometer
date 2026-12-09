@@ -79,7 +79,7 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
   const currentStatus = activeQueue?.current_occupancy_status || 'Maluwag';
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5">
       {/* COLUMN 1: BOARDING NOW (ACTIVE BAY) */}
       <div className="bg-white rounded-2xl border-2 border-cyan-500/40 p-4 sm:p-5 shadow-sm space-y-4 flex flex-col justify-between">
         <div>
@@ -151,11 +151,11 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   Dispatcher Override Controls:
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   <button
                     type="button"
                     onClick={() => setBayOccupancy(activeQueue.queue_id, 'Maluwag')}
-                    className={`py-3 px-2 rounded-xl font-extrabold text-xs border transition cursor-pointer min-h-[50px] ${
+                    className={`py-2.5 px-1.5 sm:px-2 rounded-xl font-extrabold text-[11px] sm:text-xs border transition cursor-pointer min-h-[48px] leading-tight ${
                       currentStatus === 'Maluwag'
                         ? 'bg-[#10B981] text-white border-[#10B981] shadow-md shadow-emerald-500/20'
                         : 'bg-emerald-50 text-[#065F46] border-emerald-200 hover:bg-emerald-100'
@@ -167,7 +167,7 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
                   <button
                     type="button"
                     onClick={() => setBayOccupancy(activeQueue.queue_id, 'Kalahati')}
-                    className={`py-3 px-2 rounded-xl font-extrabold text-xs border transition cursor-pointer min-h-[50px] ${
+                    className={`py-2.5 px-1.5 sm:px-2 rounded-xl font-extrabold text-[11px] sm:text-xs border transition cursor-pointer min-h-[48px] leading-tight ${
                       currentStatus === 'Kalahati'
                         ? 'bg-[#F59E0B] text-white border-[#F59E0B] shadow-md shadow-amber-500/20'
                         : 'bg-amber-50 text-[#92400E] border-amber-200 hover:bg-amber-100'
@@ -179,7 +179,7 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
                   <button
                     type="button"
                     onClick={() => setBayOccupancy(activeQueue.queue_id, 'Puno')}
-                    className={`py-3 px-2 rounded-xl font-extrabold text-xs border transition cursor-pointer min-h-[50px] ${
+                    className={`py-2.5 px-1.5 sm:px-2 rounded-xl font-extrabold text-[11px] sm:text-xs border transition cursor-pointer min-h-[48px] leading-tight ${
                       currentStatus === 'Puno'
                         ? 'bg-[#EF4444] text-white border-[#EF4444] shadow-md shadow-red-500/20'
                         : 'bg-red-50 text-[#991B1B] border-red-200 hover:bg-red-100'
@@ -306,7 +306,7 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
       </div>
 
       {/* COLUMN 3: HOLDING QUEUE */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4 flex flex-col justify-between">
+      <div className="md:col-span-2 lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 className="font-extrabold text-sm text-cyan-950 uppercase tracking-wider flex items-center gap-2">
@@ -331,10 +331,10 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
                 return (
                   <div
                     key={hq.queue_id}
-                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between"
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-2.5"
                   >
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-bold text-slate-800">
                           #{idx + 1} {veh?.body_number || 'PUV'}
                         </span>
@@ -342,13 +342,13 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
                           Bay {hq.bay_number}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500">{veh?.plate_number} • {veh?.driver_name}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{veh?.plate_number} • {veh?.driver_name}</p>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => callVehicleToBay(hq.queue_id)}
-                      className="px-2.5 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-600 hover:text-white text-cyan-950 border border-cyan-200 text-[11px] font-bold transition cursor-pointer"
+                      className="min-h-[40px] px-3 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-600 hover:text-white text-cyan-950 border border-cyan-200 text-[11px] font-bold transition cursor-pointer shrink-0"
                     >
                       Call Forward
                     </button>

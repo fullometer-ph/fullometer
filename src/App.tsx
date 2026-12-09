@@ -38,7 +38,7 @@ const MainAppContent: React.FC = () => {
   const isPortalRoute = currentPath === '/portal/login';
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#1E293B] flex flex-col font-sans selection:bg-[#1597B3] selection:text-white overflow-x-clip no-scrollbar">
+    <div className="min-h-screen w-full bg-[#F8F9FA] text-[#1E293B] flex flex-col font-sans selection:bg-[#1597B3] selection:text-white overflow-x-hidden no-scrollbar">
       {quotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -64,7 +64,7 @@ const MainAppContent: React.FC = () => {
 
       {/* Main View Area */}
       <main
-        className={`flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 ${
+        className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 ${
           pitchModeEnabled ? 'pb-36 sm:pb-24' : 'pb-24 sm:pb-12'
         } sm:py-6`}
       >
@@ -86,7 +86,7 @@ const MainAppContent: React.FC = () => {
 
       {/* Discreet Footer with Operator Portal & Optional Demo/Pitch Switch */}
       {!isPortalRoute && (
-        <footer className="border-t border-slate-200 bg-white/90 py-4 px-4 sm:px-6 mb-14 sm:mb-0">
+        <footer className="border-t border-slate-200 bg-white/90 py-4 px-4 sm:px-6 mb-16 sm:mb-0">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
               <span className="font-bold text-[#0A5A70]">FullOMeter (PunoMeter)</span>

@@ -30,15 +30,15 @@ export const SmsTelemetryWidget: React.FC = () => {
     <div className="bg-cyan-950 text-white rounded-2xl border border-cyan-800 p-4 sm:p-5 shadow-lg flex flex-col justify-between">
       {/* Header */}
       <div>
-        <div className="flex items-center justify-between pb-3 border-b border-cyan-800/80">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-xl bg-cyan-600/25 text-cyan-300 flex items-center justify-center border border-cyan-500/30">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-cyan-800/80">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="h-8 w-8 rounded-xl bg-cyan-600/25 text-cyan-300 flex items-center justify-center border border-cyan-500/30 shrink-0">
               <Smartphone className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
+            <div className="min-w-0">
+              <h3 className="font-bold text-sm text-white flex flex-wrap items-center gap-1.5">
                 <span>SMS Telemetry Feed</span>
-                <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/20 text-cyan-200 text-[10px] font-mono border border-cyan-500/30">
+                <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/20 text-cyan-200 text-[10px] font-mono border border-cyan-500/30 shrink-0">
                   22565 SHORTCODE
                 </span>
               </h3>
@@ -48,7 +48,7 @@ export const SmsTelemetryWidget: React.FC = () => {
             </div>
           </div>
 
-          <span className="flex items-center gap-1 text-[11px] text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-800">
+          <span className="flex items-center gap-1 text-[11px] text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-800 shrink-0">
             <Radio className="w-3 h-3 animate-pulse" /> Live
           </span>
         </div>
@@ -117,17 +117,17 @@ export const SmsTelemetryWidget: React.FC = () => {
           ))}
         </div>
 
-        <form onSubmit={handleSend} className="flex gap-2">
+        <form onSubmit={handleSend} className="flex flex-col sm:flex-row gap-2">
           <input
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             placeholder="e.g. PUNO UV-042 or KALAHATI BAY 1"
-            className="flex-1 bg-cyan-900/80 border border-cyan-700 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder:text-cyan-300/60 focus:outline-none focus:ring-1 focus:ring-cyan-400"
+            className="flex-1 min-w-0 bg-cyan-900/80 border border-cyan-700 rounded-xl px-3 py-2.5 min-h-[44px] text-xs font-mono text-white placeholder:text-cyan-300/60 focus:outline-none focus:ring-1 focus:ring-cyan-400"
           />
           <button
             type="submit"
-            className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer min-h-[44px]"
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] shrink-0"
           >
             <Send className="w-3.5 h-3.5" />
             <span>Send</span>

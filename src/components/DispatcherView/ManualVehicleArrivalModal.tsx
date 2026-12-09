@@ -23,16 +23,30 @@ export const ManualVehicleArrivalModal: React.FC<ManualVehicleArrivalModalProps>
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain rounded-3xl bg-white p-6 shadow-2xl text-slate-800">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div>
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Log Vehicle Arrival"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl text-slate-800"
+      >
+        <div className="sm:hidden pb-3 flex justify-center">
+          <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+        </div>
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div className="min-w-0">
             <h3 className="font-extrabold text-base text-cyan-950">Log Vehicle Arrival</h3>
             <p className="text-xs text-slate-500">Add arriving PUV to terminal holding queue</p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+            aria-label="Close arrival form"
+            className="min-h-[44px] min-w-[44px] rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -77,7 +91,7 @@ export const ManualVehicleArrivalModal: React.FC<ManualVehicleArrivalModalProps>
             <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
               Target Loading Bay
             </label>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-1.5">
               {Array.from({ length: activeTerminal.total_loading_bays }, (_, i) => i + 1).map((b) => (
                 <button
                   type="button"
@@ -95,17 +109,17 @@ export const ManualVehicleArrivalModal: React.FC<ManualVehicleArrivalModalProps>
             </div>
           </div>
 
-          <div className="pt-3 flex gap-2">
+          <div className="pt-3 flex flex-col-reverse sm:flex-row gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="w-1/3 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-bold text-xs hover:bg-slate-50 cursor-pointer min-h-[44px]"
+              className="w-full sm:w-1/3 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-bold text-xs hover:bg-slate-50 cursor-pointer min-h-[44px]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="w-2/3 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-md shadow-cyan-600/20 cursor-pointer min-h-[44px]"
+              className="w-full sm:w-2/3 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-md shadow-cyan-600/20 cursor-pointer min-h-[44px]"
             >
               Register to Holding
             </button>

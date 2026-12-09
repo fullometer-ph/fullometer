@@ -142,17 +142,29 @@ export const AddMerchantVoucherModal: React.FC<AddMerchantVoucherModalProps> = (
   const selectedRouteObj = routes.find((r) => r.route_id === targetRouteId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs">
-      <div className="w-full max-w-xl rounded-3xl bg-white p-5 sm:p-6 shadow-2xl text-[#1E293B] max-h-[92vh] overflow-y-auto no-scrollbar overscroll-contain animate-in zoom-in-95 duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Add Merchant and Route Voucher"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl text-[#1E293B] max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain animate-in slide-in-from-bottom sm:zoom-in-95 duration-150"
+      >
+        <div className="sm:hidden pb-3 flex justify-center">
+          <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+        </div>
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-700">
+        <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="p-2 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-700 shrink-0">
               <Store className="w-5 h-5" />
             </span>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-black text-cyan-950">
-                Add Merchant & Route Voucher
+                Add Merchant &amp; Route Voucher
               </h2>
               <p className="text-xs text-slate-500">
                 Partner with FullOMeter along the Bauan – San Pascual – Batangas City corridor
@@ -160,8 +172,10 @@ export const AddMerchantVoucherModal: React.FC<AddMerchantVoucherModalProps> = (
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            aria-label="Close Add Merchant modal"
+            className="min-h-[44px] min-w-[44px] rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -354,7 +368,7 @@ export const AddMerchantVoucherModal: React.FC<AddMerchantVoucherModalProps> = (
             </div>
 
             {/* Voucher Code & Badge Value */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Voucher Promo Code</label>
                 <input
@@ -391,7 +405,7 @@ export const AddMerchantVoucherModal: React.FC<AddMerchantVoucherModalProps> = (
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
                   <label className="block text-[11px] text-cyan-200 mb-1">
                     Expected Commuters:
@@ -424,7 +438,7 @@ export const AddMerchantVoucherModal: React.FC<AddMerchantVoucherModalProps> = (
               </div>
 
               {/* Financial Outcome Breakdown */}
-              <div className="pt-2 border-t border-cyan-800 grid grid-cols-3 gap-2 text-center">
+              <div className="pt-2 border-t border-cyan-800 grid grid-cols-1 min-[380px]:grid-cols-3 gap-2 text-center">
                 <div className="p-2 rounded-xl bg-cyan-900/70">
                   <span className="text-[9px] text-cyan-200 block uppercase">New Store Sales</span>
                   <span className="font-extrabold text-xs text-white font-mono">
@@ -447,7 +461,7 @@ export const AddMerchantVoucherModal: React.FC<AddMerchantVoucherModalProps> = (
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-[10px] text-cyan-200 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-cyan-200 pt-1">
                 <span>Co-op Driver Fund Contribution: <strong>₱{coopDriverPool.toFixed(0)}</strong></span>
                 <span className="text-emerald-300 font-bold font-mono">
                   {(grossSales / Math.max(1, platformFee)).toFixed(0)}x Return on Spend
@@ -492,17 +506,17 @@ export const AddMerchantVoucherModal: React.FC<AddMerchantVoucherModalProps> = (
             </div>
 
             {/* Actions */}
-            <div className="pt-3 flex gap-2 border-t border-slate-100">
+            <div className="pt-3 flex flex-col-reverse sm:flex-row gap-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={onClose}
-                className="w-1/3 py-3 px-4 rounded-xl border border-slate-300 font-bold hover:bg-slate-50 cursor-pointer min-h-[46px]"
+                className="w-full sm:w-1/3 py-3 px-4 rounded-xl border border-slate-300 font-bold hover:bg-slate-50 cursor-pointer min-h-[46px]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="w-2/3 py-3 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold flex items-center justify-center gap-2 shadow-md shadow-cyan-600/20 cursor-pointer min-h-[46px]"
+                className="w-full sm:w-2/3 py-3 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold flex items-center justify-center gap-2 shadow-md shadow-cyan-600/20 cursor-pointer min-h-[46px]"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>Publish Partner Campaign</span>

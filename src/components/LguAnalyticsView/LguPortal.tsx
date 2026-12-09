@@ -142,26 +142,30 @@ export const LguPortal: React.FC = () => {
             </span>
             <span className="text-xs text-cyan-100">City Government of Batangas</span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black">Bauan ⇄ Batangas City Corridor Heatmap</h2>
-          <p className="text-xs text-cyan-100">
+          <h2 className="text-xl sm:text-2xl lg:text-3xl font-black break-words">
+            Bauan ⇄ Batangas City Corridor Heatmap
+          </h2>
+          <p className="text-xs sm:text-sm text-cyan-100">
             Real-time terminal congestion &amp; commuter bottlenecks across Bauan, San Pascual, Calicanto, and Batangas City
           </p>
         </div>
 
         {/* Data Export Engine Tool (Section 3D) */}
-        <div className="flex items-center gap-2 bg-cyan-900/90 p-2 rounded-2xl border border-cyan-700">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 bg-cyan-900/90 p-2 rounded-2xl border border-cyan-700 w-full md:w-auto shrink-0">
           <div className="flex items-center gap-1 text-xs">
             <button
+              type="button"
               onClick={() => setExportFormat('CSV')}
-              className={`px-3 py-1.5 rounded-xl font-bold cursor-pointer transition ${
+              className={`px-3 py-2 min-h-[40px] rounded-xl font-bold cursor-pointer transition ${
                 exportFormat === 'CSV' ? 'bg-cyan-600 text-white' : 'text-cyan-100 hover:text-white'
               }`}
             >
               CSV
             </button>
             <button
+              type="button"
               onClick={() => setExportFormat('JSON')}
-              className={`px-3 py-1.5 rounded-xl font-bold cursor-pointer transition ${
+              className={`px-3 py-2 min-h-[40px] rounded-xl font-bold cursor-pointer transition ${
                 exportFormat === 'JSON' ? 'bg-cyan-600 text-white' : 'text-cyan-100 hover:text-white'
               }`}
             >
@@ -170,11 +174,12 @@ export const LguPortal: React.FC = () => {
           </div>
 
           <button
+            type="button"
             onClick={handleExportData}
             disabled={isExporting}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50 min-h-[40px]"
+            className="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50 min-h-[44px]"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 shrink-0" />
             <span>{isExporting ? 'Generating...' : 'Export Dataset'}</span>
           </button>
         </div>
@@ -194,7 +199,7 @@ export const LguPortal: React.FC = () => {
           </div>
 
           {/* Legend */}
-          <div className="flex items-center gap-3 text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
             <span className="flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Maluwag (&lt;8m)
             </span>
@@ -208,7 +213,7 @@ export const LguPortal: React.FC = () => {
         </div>
 
         {/* Spatial Corridor Grid Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-6 pt-1">
           {corridors.map((c) => (
             <div
               key={c.id}
@@ -264,7 +269,7 @@ export const LguPortal: React.FC = () => {
           <button
             type="button"
             onClick={handleExportWeeklyTrafficCsv}
-            className="px-4 py-2.5 min-h-[44px] rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs shrink-0"
           >
             <FileSpreadsheet className="w-4 h-4 shrink-0" />
             <span>Export Weekly Traffic CSV</span>

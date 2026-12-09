@@ -107,15 +107,20 @@ export const RoleLoginModal: React.FC = () => {
       onClick={closeLoginModal}
     >
       <div
-        className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-cyan-200/80 overflow-hidden max-h-[92dvh] flex flex-col"
+        className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-cyan-200/80 overflow-hidden max-h-[90dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-gradient-to-r from-[#0A5A70] via-[#1597B3] to-[#0A5A70] shrink-0">
+          <div className="w-10 h-1.5 rounded-full bg-white/35" />
+        </div>
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#0A5A70] via-[#1597B3] to-[#0A5A70] text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0">
+        <div className="bg-gradient-to-r from-[#0A5A70] via-[#1597B3] to-[#0A5A70] text-white px-5 pb-4 pt-2 sm:pt-4 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src={`${import.meta.env.BASE_URL}favicon.ico`}
               alt="FullOMeter"
+              width={36}
+              height={36}
               className="h-9 w-9 object-contain rounded-xl shrink-0 ring-1 ring-white/20"
             />
             <div className="min-w-0">

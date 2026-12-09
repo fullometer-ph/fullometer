@@ -30,16 +30,28 @@ export const ClaimedVouchersWalletModal: React.FC<ClaimedVouchersWalletModalProp
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl text-[#1E293B] max-h-[90vh] overflow-y-auto no-scrollbar overscroll-contain animate-in zoom-in-95 duration-150">
+      <div
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
+        onClick={onClose}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="My Saved Route Vouchers"
+          onClick={(e) => e.stopPropagation()}
+          className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl text-[#1E293B] max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain animate-in slide-in-from-bottom sm:zoom-in-95 duration-150"
+        >
+          <div className="sm:hidden pb-3 flex justify-center">
+            <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+          </div>
           {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2.5">
-              <span className="p-2 rounded-xl bg-amber-100 text-amber-800">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="p-2 rounded-xl bg-amber-100 text-amber-800 shrink-0">
                 <Ticket className="w-5 h-5" />
               </span>
-              <div>
-                <h2 className="text-base sm:text-lg font-black text-cyan-950">
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-lg font-black text-cyan-950 truncate">
                   My Saved Route Vouchers
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -48,8 +60,10 @@ export const ClaimedVouchersWalletModal: React.FC<ClaimedVouchersWalletModalProp
               </div>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              aria-label="Close saved vouchers wallet"
+              className="min-h-[44px] min-w-[44px] rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition flex items-center justify-center shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -123,22 +137,23 @@ export const ClaimedVouchersWalletModal: React.FC<ClaimedVouchersWalletModalProp
           </div>
 
           {/* Business Callout Footer */}
-          <div className="mt-5 p-3.5 rounded-2xl bg-cyan-800 text-white flex items-center justify-between gap-3 border border-cyan-700">
-            <div className="flex items-center gap-2">
+          <div className="mt-5 p-3.5 rounded-2xl bg-cyan-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-cyan-700">
+            <div className="flex items-center gap-2 min-w-0">
               <Store className="w-4 h-4 text-amber-300 shrink-0" />
               <p className="text-xs text-cyan-50">
                 Are you a local merchant on a Batangas PUV route?
               </p>
             </div>
             <button
+              type="button"
               onClick={() => {
                 playChime('click');
                 setShowAddMerchant(true);
               }}
-              className="px-3.5 py-2 min-h-[44px] rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer border border-cyan-400/40"
+              className="w-full sm:w-auto justify-center px-3.5 py-2 min-h-[44px] rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer border border-cyan-400/40"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>+ Add Merchant</span>
+              <span>Add Merchant</span>
             </button>
           </div>
 

@@ -220,8 +220,8 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
       }`}
     >
       {/* Top Row: Queue Order + Arrival/ETA + Plate Number + Occupancy Badge */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1.5">
+      <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
+        <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span
               className={`font-black uppercase tracking-wide ${
@@ -496,7 +496,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
       {/* Board This Jeepney / Active Ride Lock Action (Available on every approaching/boarding vehicle) */}
       <div className="pt-2.5 border-t border-slate-100 space-y-2">
         {isBoarded ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-800">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Riding Now · Use live bar above to update seats</span>
@@ -504,7 +504,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
             <button
               type="button"
               onClick={() => endRide('manual')}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
+              className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span>Got Off / End Ride</span>

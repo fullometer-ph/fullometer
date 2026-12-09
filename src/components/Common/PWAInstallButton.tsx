@@ -6,20 +6,26 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-export const PWAInstallButton: React.FC = () => {
+interface PWAInstallButtonProps {
+  variant?: 'header' | 'menu-item';
+  onActionComplete?: () => void;
+}
+
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
+  variant = 'header',
+  onActionComplete,
+}) => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [showIOSModal, setShowIOSModal] = useState(false);
 
   useEffect(() => {
-    // Detect standalone mode
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);
 
-    // Detect iOS
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
 
@@ -36,7 +42,6 @@ export const PWAInstallButton: React.FC = () => {
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     window.addEventListener('appinstalled', handleAppInstalled);
 
-    // Register service worker if available
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
@@ -55,41 +60,78 @@ export const PWAInstallButton: React.FC = () => {
         setIsInstalled(true);
         setDeferredPrompt(null);
       }
-    } else if (isIOS) {
-      setShowIOSModal(true);
+      onActionComplete?.();
     } else {
       setShowIOSModal(true);
     }
   };
 
   if (isInstalled) {
+    if (variant === 'menu-item') {
+      return (
+        <div className="w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+          <Check className="w-4 h-4 shrink-0" />
+          <span>FullOMeter App Installed</span>
+        </div>
+      );
+    }
     return (
-      <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-emerald-600 bg-emerald-50 rounded-full border border-emerald-200">
-        <Check className="w-3.5 h-3.5" /> App Installed
+      <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-full border border-emerald-200 shrink-0">
+        <Check className="w-3.5 h-3.5" /> Installed
       </span>
     );
   }
 
   return (
     <>
-      <button
-        onClick={handleInstallClick}
-        aria-label="Install FullOMeter PWA"
-        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-xs border border-cyan-400/40 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[44px]"
-      >
-        <Download className="w-3.5 h-3.5 shrink-0" />
-        <span className="sm:hidden">Install</span>
-        <span className="hidden sm:inline">Install App</span>
-      </button>
+      {variant === 'menu-item' ? (
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          aria-label="Install FullOMeter PWA"
+          className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#1597B3] hover:bg-[#117e96] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+        >
+          <span className="flex items-center gap-2.5">
+            <Download className="w-4 h-4 shrink-0" />
+            <span>Install FullOMeter App</span>
+          </span>
+          <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-white/20">
+            PWA
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          aria-label="Install FullOMeter PWA"
+          className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-xs border border-cyan-400/40 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
+        >
+          <Download className="w-3.5 h-3.5 shrink-0" />
+          <span className="md:hidden">Install</span>
+          <span className="hidden md:inline">Install App</span>
+        </button>
+      )}
 
-      {/* Install Guide Modal */}
+      {/* Install Guide Bottom Sheet / Modal */}
       {showIOSModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl text-[#1E293B]">
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
+          onClick={() => setShowIOSModal(false)}
+        >
+          <div
+            className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl text-[#1E293B] max-h-[90dvh] overflow-y-auto no-scrollbar"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sm:hidden pb-3 flex justify-center">
+              <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+            </div>
+
             <div className="flex items-center gap-3 mb-4">
               <img
                 src={`${import.meta.env.BASE_URL}favicon.ico`}
                 alt="FullOMeter"
+                width={40}
+                height={40}
                 className="h-10 w-10 object-contain rounded-xl shrink-0 shadow-xs"
               />
               <div>
@@ -133,7 +175,11 @@ export const PWAInstallButton: React.FC = () => {
             )}
 
             <button
-              onClick={() => setShowIOSModal(false)}
+              type="button"
+              onClick={() => {
+                setShowIOSModal(false);
+                onActionComplete?.();
+              }}
               className="mt-5 w-full py-2.5 min-h-[44px] rounded-xl bg-cyan-600 text-white text-xs font-bold hover:bg-cyan-700 transition-colors cursor-pointer"
             >
               Got it

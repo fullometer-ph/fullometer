@@ -92,7 +92,7 @@ export const SimulateTickerControls: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-2.5 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 z-40">
+    <div className="fixed bottom-16 sm:bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-40">
       <div className="bg-cyan-900/95 backdrop-blur-md text-white rounded-2xl shadow-2xl border border-cyan-700/80 overflow-hidden text-xs transition-all max-w-md ml-auto">
         {/* Toggle header bar (44px+ touch target) */}
         <button

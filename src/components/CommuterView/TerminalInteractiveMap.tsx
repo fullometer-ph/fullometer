@@ -2238,14 +2238,14 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
     <div className="space-y-4">
       {/* Map Control & Direction Header Bar */}
       <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-start sm:items-center gap-2.5 w-full min-w-0">
             <div className="h-9 w-9 rounded-xl bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-cyan-600/20">
               <Compass className="w-5 h-5" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h3 className="font-extrabold text-xs sm:text-sm text-cyan-950 flex flex-wrap items-center gap-1.5">
-                <span className="truncate">{activeTerminal.name}</span>
+                <span>{activeTerminal.name}</span>
                 <span className="bg-cyan-700 text-white text-[9px] font-black px-2 py-0.5 rounded-md uppercase shrink-0">
                   WEST (BW) LINE • {routeSummary.distanceKm} KM
                 </span>
@@ -2271,14 +2271,14 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
           </div>
 
           {/* Direction Leg Toggle (Outbound 1-14 / Return 15-30 / Full 1-30) */}
-          <div className="grid grid-cols-3 sm:flex items-center gap-1.5 bg-cyan-50 border border-cyan-200 p-1 rounded-xl shrink-0">
+          <div className="grid grid-cols-3 items-center gap-1 bg-cyan-50 border border-cyan-200 p-1 rounded-xl w-full">
             <button
               type="button"
               onClick={() => {
                 playChime('click');
                 updateCorridorLeg('outbound');
               }}
-              className={`px-2.5 py-2 rounded-lg text-[11px] font-bold transition cursor-pointer min-h-[44px] sm:min-h-[36px] whitespace-nowrap ${
+              className={`px-2 sm:px-3 py-2 rounded-lg text-[10px] sm:text-xs font-bold transition cursor-pointer min-h-[44px] sm:min-h-[38px] whitespace-nowrap truncate text-center ${
                 corridorLeg === 'outbound'
                   ? 'bg-cyan-600 text-white shadow-xs'
                   : 'text-cyan-950/75 hover:text-cyan-950'
@@ -2292,7 +2292,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
                 playChime('click');
                 updateCorridorLeg('return');
               }}
-              className={`px-2.5 py-2 rounded-lg text-[11px] font-bold transition cursor-pointer min-h-[44px] sm:min-h-[36px] whitespace-nowrap ${
+              className={`px-2 sm:px-3 py-2 rounded-lg text-[10px] sm:text-xs font-bold transition cursor-pointer min-h-[44px] sm:min-h-[38px] whitespace-nowrap truncate text-center ${
                 corridorLeg === 'return'
                   ? 'bg-cyan-700 text-white shadow-xs'
                   : 'text-cyan-950/75 hover:text-cyan-950'
@@ -2306,7 +2306,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
                 playChime('click');
                 updateCorridorLeg('full');
               }}
-              className={`px-2.5 py-2 rounded-lg text-[11px] font-bold transition cursor-pointer min-h-[44px] sm:min-h-[36px] whitespace-nowrap ${
+              className={`px-2 sm:px-3 py-2 rounded-lg text-[10px] sm:text-xs font-bold transition cursor-pointer min-h-[44px] sm:min-h-[38px] whitespace-nowrap truncate text-center ${
                 corridorLeg === 'full'
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'text-cyan-950/75 hover:text-cyan-950'
@@ -2318,14 +2318,14 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
         </div>
 
         {/* Layer Filter Buttons + Clean Stop Key */}
-        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-3 text-xs">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
           <button
             type="button"
             onClick={() => {
               playChime('click');
               setShowBays(!showBays);
             }}
-            className={`px-3 py-2 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-2 sm:px-3 py-2 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap truncate ${
               showBays
                 ? 'bg-cyan-700 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
@@ -2341,7 +2341,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               playChime('click');
               setShowApproaching(!showApproaching);
             }}
-            className={`px-3 py-2 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-2 sm:px-3 py-2 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap truncate ${
               showApproaching
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
@@ -2357,7 +2357,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               playChime('click');
               setShowMerchants(!showMerchants);
             }}
-            className={`px-3 py-2 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap ${
+            className={`px-2 sm:px-3 py-2 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap truncate ${
               showMerchants
                 ? 'bg-amber-500 text-slate-950 font-black shadow-xs'
                 : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
@@ -2366,31 +2366,6 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
             <Tag className="w-3.5 h-3.5 shrink-0" />
             <span>Perks ({merchantPins.length})</span>
           </button>
-        </div>
-
-        {/* Clean Numbered Stop Key (Always readable without crowding map pins) */}
-        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-          <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-800">
-            <span className="w-3 h-1 rounded-full bg-emerald-500 inline-block" />
-            {corridorLeg === 'outbound'
-              ? 'Outbound (1→14):'
-              : corridorLeg === 'return'
-              ? 'Going Back to Bauan (14→30):'
-              : 'Full 30-Stop Loop (1→30):'}
-          </span>
-          {(corridorLeg === 'outbound'
-            ? OUTBOUND_WAYPOINTS
-            : corridorLeg === 'return'
-            ? [OUTBOUND_WAYPOINTS[13], ...RETURN_WAYPOINTS]
-            : CORRIDOR_WAYPOINTS
-          ).map((wp) => (
-            <span key={wp.baseOrder} className="whitespace-nowrap">
-              <strong className={wp.isTransfer ? 'text-amber-700' : 'text-emerald-700'}>
-                {wp.baseOrder}.
-              </strong>{' '}
-              {wp.shortLabel}
-            </span>
-          ))}
         </div>
       </div>
 
@@ -2407,8 +2382,10 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
         </div>
       )}
 
-      {/* Real Google Map Viewport Container (CF2: explicit height) */}
-      <div className="relative w-full h-[440px] sm:h-[520px] md:h-[580px] rounded-3xl bg-slate-100 border-2 border-slate-200 shadow-lg overflow-hidden">
+      {/* Responsive Split View: Map Viewport + Inspector Card side-by-side on lg: */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+        {/* Real Google Map Viewport Container (CF2: explicit height) */}
+        <div className="lg:col-span-7 xl:col-span-8 relative w-full h-[380px] sm:h-[440px] md:h-[500px] lg:h-[580px] rounded-3xl bg-slate-100 border-2 border-slate-200 shadow-lg overflow-hidden">
         {!apiKey ? (
           (() => {
             const offlineSnapshot = loadOfflineCorridorStops();
@@ -2569,8 +2546,8 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
         )}
       </div>
 
-      {/* Selected Inspector Card (Below Map Canvas) */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-md p-4 sm:p-5 transition-all">
+      {/* Selected Inspector Card (Stacked on Mobile/Tablet, Side-by-Side on Desktop) */}
+      <div className="lg:col-span-5 xl:col-span-4 bg-white rounded-3xl border border-slate-200 shadow-md p-4 sm:p-5 lg:max-h-[580px] lg:overflow-y-auto no-scrollbar transition-all">
         {selectedComposite && !selectedVehicle && !selectedMerchantVoucher && (
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
@@ -2632,7 +2609,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-1 gap-3">
               <div className="md:col-span-2 space-y-2">
                 <h4 className="font-extrabold text-base text-cyan-950">
                   {selectedComposite.route.route_name}
@@ -2660,11 +2637,6 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
                         Bolbok Diversion Transfer
                       </span>
                     </div>
-                    <p className="text-cyan-950/85 font-medium leading-relaxed">
-                      {selectedComposite.route.stops
-                        .map((s) => `${s.order}. ${s.name.split('(')[0].trim()}`)
-                        .join(' → ')}
-                    </p>
                     {selectedComposite.route.stops.some((s) => s.is_transfer_hub) && (
                       <p className="p-2 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 font-semibold text-[11px]">
                         <strong>Grand Terminal Transfer:</strong>{' '}
@@ -2771,7 +2743,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3 text-xs">
               <div className="p-3 bg-cyan-50 rounded-2xl border border-cyan-200">
                 <span className="text-cyan-900/70 block text-[11px]">Current Landmark:</span>
                 <span className="font-extrabold text-cyan-950 mt-0.5 block">
@@ -2857,6 +2829,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
             </button>
           </div>
         )}
+      </div>
       </div>
 
       {redeemVoucherModal && (

@@ -53,11 +53,14 @@ export const SettingsProfileModal: React.FC = () => {
       onClick={closeSettingsModal}
     >
       <div
-        className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90dvh] flex flex-col"
+        className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#0A5A70] shrink-0">
+          <div className="w-10 h-1.5 rounded-full bg-white/35" />
+        </div>
         {/* Header */}
-        <div className="bg-[#0A5A70] text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div className="bg-[#0A5A70] text-white px-5 pb-4 pt-2 sm:pt-4 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <SlidersHorizontal className="w-5 h-5 text-[#19D3A2] shrink-0" />
             <div className="min-w-0">
@@ -112,7 +115,7 @@ export const SettingsProfileModal: React.FC = () => {
                 </span>
               </div>
 
-              <form onSubmit={handleSaveName} className="flex items-center gap-2 pt-1">
+              <form onSubmit={handleSaveName} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
                 <input
                   type="text"
                   value={nameDraft}
@@ -149,7 +152,7 @@ export const SettingsProfileModal: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="font-black text-slate-900">Guest Commuter Mode</p>
                 <p className="text-[11px] text-slate-600 mt-0.5">
@@ -162,7 +165,7 @@ export const SettingsProfileModal: React.FC = () => {
                   closeSettingsModal();
                   openLoginModal('Commuter');
                 }}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0A5A70] hover:bg-[#08485a] text-white font-extrabold cursor-pointer shrink-0"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#0A5A70] hover:bg-[#08485a] text-white font-extrabold cursor-pointer shrink-0"
               >
                 Sign In
               </button>
@@ -170,10 +173,10 @@ export const SettingsProfileModal: React.FC = () => {
           )}
 
           {/* Operator / Staff Portal Link */}
-          <div className="p-4 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                <Building2 className="w-4 h-4 text-[#0A5A70]" />
+                <Building2 className="w-4 h-4 text-[#0A5A70] shrink-0" />
                 <span>Operator, Co-op &amp; LGU Portal</span>
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
@@ -186,7 +189,7 @@ export const SettingsProfileModal: React.FC = () => {
                 closeSettingsModal();
                 navigateTo('/portal/login', 'Dispatcher');
               }}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#EAF6F8] hover:bg-cyan-100 text-[#0A5A70] font-extrabold cursor-pointer shrink-0"
+              className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl bg-[#EAF6F8] hover:bg-cyan-100 text-[#0A5A70] font-extrabold cursor-pointer shrink-0"
             >
               Open Portal
             </button>
@@ -194,10 +197,10 @@ export const SettingsProfileModal: React.FC = () => {
 
           {/* Subtle Demo / Pitch Mode Toggle (OFF by default) */}
           <div className="pt-3 border-t border-slate-200 space-y-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-extrabold text-slate-800 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-[#1597B3]" />
+                  <Sparkles className="w-4 h-4 text-[#1597B3] shrink-0" />
                   <span>Demo / Pitch Mode</span>
                 </p>
                 <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
@@ -209,7 +212,7 @@ export const SettingsProfileModal: React.FC = () => {
                 role="switch"
                 aria-checked={pitchModeEnabled}
                 onClick={() => setPitchModeEnabled(!pitchModeEnabled)}
-                className={`min-h-[44px] px-3.5 py-2 rounded-xl font-black text-xs border transition cursor-pointer shrink-0 ${
+                className={`w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl font-black text-xs border transition cursor-pointer shrink-0 ${
                   pitchModeEnabled
                     ? 'bg-[#0A5A70] text-white border-[#0A5A70]'
                     : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'

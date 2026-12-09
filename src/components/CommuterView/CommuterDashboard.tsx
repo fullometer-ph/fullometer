@@ -308,9 +308,9 @@ export const CommuterDashboard: React.FC = () => {
         className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
       >
         {/* Top Control Row: Corridor Direction + View Mode + Saved Perks */}
-        <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           {/* Corridor Direction Selector */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl flex-1 sm:flex-initial min-w-[230px]">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-full md:w-auto min-w-0">
             {terminals.map((term) => {
               const isSelected = term.terminal_id === selectedTerminalId;
               const isBauanOrigin = term.terminal_id === 'term-bauan-pob';
@@ -322,7 +322,7 @@ export const CommuterDashboard: React.FC = () => {
                     playChime('click');
                     setSelectedTerminalId(term.terminal_id);
                   }}
-                  className={`flex-1 sm:flex-initial px-3 py-2 min-h-[40px] rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 md:flex-initial px-2.5 sm:px-3.5 py-2 min-h-[42px] rounded-lg text-[11px] sm:text-xs font-extrabold transition cursor-pointer whitespace-nowrap truncate ${
                     isSelected
                       ? 'bg-cyan-700 text-white shadow-xs'
                       : 'text-slate-600 hover:text-cyan-950'
@@ -335,15 +335,15 @@ export const CommuterDashboard: React.FC = () => {
           </div>
 
           {/* Inline Unified Mode Toggle + Perks Wallet */}
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl flex-1 sm:flex-initial">
+          <div className="flex items-center gap-2 w-full md:w-auto justify-between md:justify-end min-w-0">
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl flex-1 md:flex-initial min-w-0">
               <button
                 type="button"
                 onClick={() => {
                   playChime('click');
                   setViewMode('list');
                 }}
-                className={`flex-1 sm:flex-initial px-3 py-2 min-h-[40px] rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                className={`flex-1 md:flex-initial px-2.5 sm:px-3.5 py-2 min-h-[42px] rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   viewMode === 'list'
                     ? 'bg-cyan-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-cyan-950'
@@ -360,7 +360,7 @@ export const CommuterDashboard: React.FC = () => {
                   setSelectedMapBay(activeBayNumber);
                   setViewMode('map');
                 }}
-                className={`flex-1 sm:flex-initial px-3 py-2 min-h-[40px] rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                className={`flex-1 md:flex-initial px-2.5 sm:px-3.5 py-2 min-h-[42px] rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   viewMode === 'map'
                     ? 'bg-cyan-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-cyan-950'
@@ -378,7 +378,7 @@ export const CommuterDashboard: React.FC = () => {
                   playChime('click');
                   setShowClaimedWallet(true);
                 }}
-                className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                className="px-3 py-2 min-h-[42px] rounded-xl text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 flex items-center gap-1.5 transition cursor-pointer shrink-0"
               >
                 <Ticket className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                 <span>{claimedVouchers.length}</span>
@@ -388,14 +388,14 @@ export const CommuterDashboard: React.FC = () => {
         </div>
 
         {/* Unified Bay & Route Selector Grid */}
-        <div className="p-3 sm:p-4 bg-[#EAF6F8]/60 space-y-3">
+        <div className="p-4 bg-[#EAF6F8]/60 space-y-3">
           {/* Desktop / Tablet Corridor Search Filter */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-[#0A5A70]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-bold text-[#0A5A70]">
               Select Route &amp; Loading Bay ({activeTerminal.name.split(' ')[0]} Corridor)
             </span>
 
-            <div className="relative flex-1 sm:flex-initial sm:w-64 min-w-[180px]">
+            <div className="relative w-full sm:w-64 lg:w-72">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
@@ -403,7 +403,7 @@ export const CommuterDashboard: React.FC = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search BW route, stop, or plate..."
                 aria-label="Search route, stop, or plate number"
-                className="w-full pl-8 pr-8 py-1.5 min-h-[38px] rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#1597B3]/40 focus:border-[#1597B3]"
+                className="w-full pl-8 pr-8 py-1.5 min-h-[40px] rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#1597B3]/40 focus:border-[#1597B3]"
               />
               {searchQuery && (
                 <button
@@ -421,12 +421,12 @@ export const CommuterDashboard: React.FC = () => {
           {isHydratingRoutes ? (
             <div
               aria-label="Loading corridor routes"
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"
+              className="flex flex-nowrap overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-4 px-4 no-scrollbar sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:pb-0 lg:gap-4"
             >
               {[1, 2, 3, 4].map((skeletonIdx) => (
                 <div
                   key={skeletonIdx}
-                  className="p-3 rounded-xl border border-slate-200 bg-white min-h-[62px] space-y-2 animate-pulse"
+                  className="shrink-0 w-[78%] sm:w-auto snap-start p-3 rounded-xl border border-slate-200 bg-white min-h-[64px] space-y-2 animate-pulse"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="h-3.5 w-24 rounded bg-slate-200" />
@@ -444,17 +444,17 @@ export const CommuterDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="min-h-[40px] px-4 py-1.5 rounded-xl bg-[#0A5A70] text-white text-xs font-bold cursor-pointer hover:bg-[#08485A] transition"
+                className="min-h-[44px] px-4 py-1.5 rounded-xl bg-[#0A5A70] text-white text-xs font-bold cursor-pointer hover:bg-[#08485A] transition"
               >
                 Show All Bays
               </button>
             </div>
           ) : (
             <div
-              className={`grid gap-2 ${
+              className={`flex flex-nowrap overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-4 px-4 no-scrollbar sm:grid sm:mx-0 sm:px-0 sm:overflow-visible sm:pb-0 ${
                 filteredRouteComposites.length === 3
-                  ? 'grid-cols-1 sm:grid-cols-3'
-                  : 'grid-cols-2 lg:grid-cols-4'
+                  ? 'sm:grid-cols-3 lg:gap-4'
+                  : 'sm:grid-cols-2 lg:grid-cols-4 lg:gap-4'
               }`}
             >
               {filteredRouteComposites.map((comp) => {
@@ -470,13 +470,13 @@ export const CommuterDashboard: React.FC = () => {
                     key={comp.route.route_id}
                     type="button"
                     onClick={() => handleSelectRouteBay(comp)}
-                    className={`p-2.5 sm:p-3 rounded-xl border text-left transition active:scale-[0.98] cursor-pointer min-h-[60px] flex flex-col justify-between gap-1 ${
+                    className={`shrink-0 w-[78%] sm:w-auto snap-start p-3 rounded-xl border text-left transition active:scale-[0.98] cursor-pointer min-h-[64px] flex flex-col justify-between gap-1 ${
                       isSelected
                         ? 'bg-[#0A5A70] text-white border-[#0A5A70] shadow-sm ring-2 ring-[#19D3A2]/50'
                         : 'bg-white text-slate-800 border-slate-200 hover:border-[#1597B3] hover:bg-[#EAF6F8]/60'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1.5 w-full">
+                    <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
                       <span className="text-xs font-black tracking-tight whitespace-nowrap">
                         Bay {bayNum} · {comp.route.route_code || 'BW-02'}
                       </span>
@@ -526,7 +526,7 @@ export const CommuterDashboard: React.FC = () => {
 
         {/* Always-Visible Active Route & Bay Summary Banner */}
         {activeComposite && (
-          <div className="px-3.5 py-3 sm:px-4 bg-[#0A5A70] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="px-4 py-3.5 sm:px-5 bg-[#0A5A70] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-black text-[#19D3A2] tracking-wide">
@@ -553,11 +553,11 @@ export const CommuterDashboard: React.FC = () => {
                 </span>
               </div>
 
-              <h2 className="text-sm sm:text-base font-extrabold text-white leading-snug">
+              <h2 className="text-base sm:text-lg lg:text-xl font-extrabold text-white leading-snug break-words">
                 {activeComposite.route.route_name}
               </h2>
 
-              <p className="text-[11px] text-cyan-100 font-medium tabular-nums">
+              <p className="text-[11px] sm:text-xs text-cyan-100 font-medium tabular-nums">
                 Fare ₱{activeComposite.route.base_fare.toFixed(0)} (Disc. ₱
                 {activeComposite.route.student_discount_fare.toFixed(0)}) · ~
                 {activeComposite.route.estimated_transit_minutes} mins ·{' '}
@@ -565,7 +565,7 @@ export const CommuterDashboard: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => toggleFavoriteRoute(activeComposite.route.route_id)}
@@ -583,7 +583,7 @@ export const CommuterDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedDrawerComposite(activeComposite)}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1597B3] hover:bg-[#19D3A2] hover:text-slate-950 text-white text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl bg-[#1597B3] hover:bg-[#19D3A2] hover:text-slate-950 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               >
                 <Calculator className="w-4 h-4 shrink-0" />
                 <span>Fare &amp; Bay Info</span>
@@ -719,7 +719,7 @@ export const CommuterDashboard: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                 {closestJeepney.route.route_id !== activeComposite.route.route_id && (
                   <button
                     type="button"
@@ -756,7 +756,7 @@ export const CommuterDashboard: React.FC = () => {
           )}
 
           {isHydratingRoutes ? (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-5">
               {[1, 2].map((idx) => (
                 <div
                   key={idx}
@@ -772,7 +772,7 @@ export const CommuterDashboard: React.FC = () => {
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-5">
               {activeBayVehicles.map(({ queueEntry, vehicle }, idx) => {
                 const matchInfo = matchByQueueId[queueEntry.queue_id];
                 return (
@@ -1104,14 +1104,14 @@ export const CommuterDashboard: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => {
                   playChime('click');
                   setShowAddMerchantModal(true);
                 }}
-                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 border border-cyan-400/40 cursor-pointer whitespace-nowrap min-h-[44px]"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 border border-cyan-400/40 cursor-pointer whitespace-nowrap min-h-[44px]"
               >
                 <Plus className="w-4 h-4 text-white shrink-0" />
                 <span>Add Store Voucher</span>
@@ -1123,7 +1123,7 @@ export const CommuterDashboard: React.FC = () => {
                   playChime('click');
                   setShowClaimedWallet(true);
                 }}
-                className="px-4 py-2.5 rounded-xl bg-cyan-950/70 hover:bg-cyan-950 text-amber-300 border border-cyan-500/40 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[44px]"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-cyan-950/70 hover:bg-cyan-950 text-amber-300 border border-cyan-500/40 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[44px]"
               >
                 <Ticket className="w-4 h-4 shrink-0" />
                 <span>
@@ -1178,9 +1178,9 @@ export const CommuterDashboard: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Search routes and stops"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl space-y-4 max-h-[85dvh] overflow-y-auto no-scrollbar">
+          <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-5 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto no-scrollbar">
             <div className="sm:hidden pb-1 flex justify-center">
               <div className="w-10 h-1.5 rounded-full bg-slate-300" />
             </div>
@@ -1247,9 +1247,9 @@ export const CommuterDashboard: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Quick seat occupancy report"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl space-y-4 max-h-[85dvh] overflow-y-auto no-scrollbar">
+          <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-5 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto no-scrollbar">
             <div className="sm:hidden pb-1 flex justify-center">
               <div className="w-10 h-1.5 rounded-full bg-slate-300" />
             </div>

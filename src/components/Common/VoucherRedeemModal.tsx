@@ -23,21 +23,35 @@ export const VoucherRedeemModal: React.FC<VoucherRedeemModalProps> = ({ voucher,
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl text-[#1E293B] animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <span className="p-1.5 rounded-xl bg-amber-100 text-amber-800">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Commuter Perk Voucher"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl text-[#1E293B] max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain animate-in slide-in-from-bottom sm:zoom-in-95 duration-150"
+      >
+        <div className="sm:hidden pb-3 flex justify-center">
+          <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+        </div>
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="p-1.5 rounded-xl bg-amber-100 text-amber-800 shrink-0">
               <Tag className="w-4 h-4" />
             </span>
-            <div>
-              <h3 className="font-extrabold text-sm text-cyan-950">Commuter Perk Voucher</h3>
-              <p className="text-[10px] text-slate-500">Official FullOMeter Partner Merchant</p>
+            <div className="min-w-0">
+              <h3 className="font-extrabold text-sm text-cyan-950 truncate">Commuter Perk Voucher</h3>
+              <p className="text-[10px] text-slate-500 truncate">Official FullOMeter Partner Merchant</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            aria-label="Close voucher modal"
+            className="min-h-[44px] min-w-[44px] rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -63,8 +77,8 @@ export const VoucherRedeemModal: React.FC<VoucherRedeemModalProps> = ({ voucher,
           </div>
 
           {/* Simulated QR / Barcode */}
-          <div className="bg-white p-2 rounded-xl border border-slate-200 inline-block mx-auto">
-            <div className="flex items-center justify-center gap-1 h-12 w-48 font-mono text-[9px] tracking-widest text-slate-400 bg-slate-50 rounded-lg border border-slate-100">
+          <div className="bg-white p-2 rounded-xl border border-slate-200 inline-block mx-auto max-w-full">
+            <div className="flex items-center justify-center gap-2 h-12 w-full max-w-[12rem] px-4 font-mono text-[9px] tracking-widest text-slate-400 bg-slate-50 rounded-lg border border-slate-100">
               <QrCode className="w-7 h-7 text-slate-800" />
               <div className="text-left font-mono">
                 <span className="block text-[8px] text-slate-400">SCAN AT REGISTER</span>

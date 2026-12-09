@@ -71,7 +71,7 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
           aria-modal="true"
           aria-label={`Bay ${bayNumber} Details`}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-xl rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl text-[#1E293B] max-h-[90dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+          className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl text-[#1E293B] max-h-[90dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
         >
           {/* Mobile Bottom Sheet Grab Handle */}
           <div className="sm:hidden pt-3 pb-1 flex justify-center shrink-0 bg-white">
@@ -255,7 +255,7 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2.5">
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-extrabold text-xs text-cyan-950">
                                   {stop.name}
@@ -541,24 +541,24 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
           </div>
 
           {/* Sticky Bottom Action Bar */}
-          <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-white flex items-center gap-3 shrink-0">
+          <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-white flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full sm:w-auto py-3 px-5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition cursor-pointer min-h-[48px] shrink-0"
+            >
+              Close
+            </button>
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onOpenReport(route.route_id);
               }}
-              className="flex-1 py-3 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-cyan-600/20 cursor-pointer min-h-[48px]"
+              className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-cyan-600/20 cursor-pointer min-h-[48px]"
             >
               <Sparkles className="w-4 h-4 shrink-0" />
               <span>Report Capacity at Bay {bayNumber}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="py-3 px-5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition cursor-pointer min-h-[48px] shrink-0"
-            >
-              Close
             </button>
           </div>
         </div>

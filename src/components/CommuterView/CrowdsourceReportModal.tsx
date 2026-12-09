@@ -109,7 +109,7 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white p-5 sm:p-6 shadow-2xl text-[#1E293B] max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain animate-in slide-in-from-bottom duration-200">
+      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl text-[#1E293B] max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain animate-in slide-in-from-bottom duration-200">
         <div className="sm:hidden pb-3 flex justify-center">
           <div className="w-10 h-1.5 rounded-full bg-slate-300" />
         </div>
@@ -192,50 +192,50 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
             Tap current occupancy level:
           </label>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
             {/* Seats Available (Maluwag) */}
             <button
               type="button"
               onClick={() => handleSelectStatus('Maluwag')}
-              className={`p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
+              className={`p-2.5 sm:p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
                 selectedStatus === 'Maluwag'
                   ? 'border-[#10B981] bg-[#D1FAE5] ring-2 ring-[#10B981]/50 shadow-sm'
                   : 'border-slate-200 bg-white hover:bg-emerald-50/50'
               }`}
             >
               <span className="text-lg block mb-0.5">🟢</span>
-              <p className="font-extrabold text-xs text-[#065F46] leading-tight">Seats Available</p>
-              <p className="text-[10px] font-bold text-emerald-700 mt-0.5">Luwag (0–40%)</p>
+              <p className="font-extrabold text-[11px] sm:text-xs text-[#065F46] leading-tight">Seats Available</p>
+              <p className="text-[9.5px] sm:text-[10px] font-bold text-emerald-700 mt-0.5">Luwag (0–40%)</p>
             </button>
 
             {/* Almost Full (Kalahati) */}
             <button
               type="button"
               onClick={() => handleSelectStatus('Kalahati')}
-              className={`p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
+              className={`p-2.5 sm:p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
                 selectedStatus === 'Kalahati'
                   ? 'border-[#F59E0B] bg-[#FEF3C7] ring-2 ring-[#F59E0B]/50 shadow-sm'
                   : 'border-slate-200 bg-white hover:bg-amber-50/50'
               }`}
             >
               <span className="text-lg block mb-0.5">🟡</span>
-              <p className="font-extrabold text-xs text-[#92400E] leading-tight">Almost Full</p>
-              <p className="text-[10px] font-bold text-amber-800 mt-0.5">Kalahati (41–80%)</p>
+              <p className="font-extrabold text-[11px] sm:text-xs text-[#92400E] leading-tight">Almost Full</p>
+              <p className="text-[9.5px] sm:text-[10px] font-bold text-amber-800 mt-0.5">Kalahati (41–80%)</p>
             </button>
 
             {/* Full (Puno) */}
             <button
               type="button"
               onClick={() => handleSelectStatus('Puno')}
-              className={`p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
+              className={`p-2.5 sm:p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
                 selectedStatus === 'Puno'
                   ? 'border-[#EF4444] bg-[#FEE2E2] ring-2 ring-[#EF4444]/50 shadow-sm'
                   : 'border-slate-200 bg-white hover:bg-red-50/50'
               }`}
             >
               <span className="text-lg block mb-0.5">🔴</span>
-              <p className="font-extrabold text-xs text-[#991B1B] leading-tight">Full</p>
-              <p className="text-[10px] font-bold text-rose-700 mt-0.5">Puno (81–100%)</p>
+              <p className="font-extrabold text-[11px] sm:text-xs text-[#991B1B] leading-tight">Full</p>
+              <p className="text-[9.5px] sm:text-[10px] font-bold text-rose-700 mt-0.5">Puno (81–100%)</p>
             </button>
           </div>
         </div>
@@ -356,11 +356,11 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
         )}
 
         {/* Submit Actions */}
-        <div className="mt-6 flex items-center gap-3">
+        <div className="mt-6 flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="w-1/3 py-3 px-4 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition cursor-pointer min-h-[48px]"
+            className="w-full sm:w-1/3 py-3 px-4 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition cursor-pointer min-h-[48px]"
           >
             Cancel
           </button>
@@ -368,7 +368,7 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
             type="button"
             onClick={handleSubmit}
             disabled={isSubmitting || isRateLimited}
-            className={`w-2/3 py-3 px-4 rounded-xl font-bold text-xs transition cursor-pointer min-h-[48px] flex items-center justify-center gap-2 ${
+            className={`w-full sm:w-2/3 py-3 px-4 rounded-xl font-bold text-xs transition cursor-pointer min-h-[48px] flex items-center justify-center gap-2 ${
               isRateLimited
                 ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
                 : 'bg-cyan-600 hover:bg-cyan-700 text-white shadow-md shadow-cyan-600/20'

@@ -115,44 +115,44 @@ export const CoopDashboard: React.FC = () => {
               Reg #{currentCoop.registration_number}
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black">{currentCoop.name}</h2>
-          <p className="text-xs text-cyan-100">
+          <h2 className="text-xl sm:text-2xl lg:text-3xl font-black break-words">{currentCoop.name}</h2>
+          <p className="text-xs sm:text-sm text-cyan-100">
             Contact: {currentCoop.contact_person} • Subscription: {currentCoop.subscription_tier} (Active)
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full md:w-auto">
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-3.5 py-2 rounded-xl bg-cyan-900/90 hover:bg-cyan-950 text-white text-xs font-bold border border-cyan-700 flex items-center gap-1.5 cursor-pointer shadow-sm min-h-[44px]"
+            className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-cyan-900/90 hover:bg-cyan-950 text-white text-xs font-bold border border-cyan-700 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm min-h-[44px]"
           >
-            <Download className="w-4 h-4 text-cyan-300" />
+            <Download className="w-4 h-4 text-cyan-300 shrink-0" />
             <span>Export CSV</span>
           </button>
 
           <button
             type="button"
             onClick={handleGenerateReport}
-            className="px-3.5 py-2 rounded-xl bg-cyan-900/90 hover:bg-cyan-950 text-white text-xs font-bold border border-cyan-700 flex items-center gap-1.5 cursor-pointer shadow-sm min-h-[44px]"
+            className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-cyan-900/90 hover:bg-cyan-950 text-white text-xs font-bold border border-cyan-700 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm min-h-[44px]"
           >
-            <FileText className="w-4 h-4 text-emerald-300" />
+            <FileText className="w-4 h-4 text-emerald-300 shrink-0" />
             <span>Print Report</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowBillingModal(true)}
-            className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-md shadow-cyan-950/30 border border-cyan-400/40 min-h-[44px]"
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-cyan-950/30 border border-cyan-400/40 min-h-[44px]"
           >
-            <CreditCard className="w-4 h-4" />
+            <CreditCard className="w-4 h-4 shrink-0" />
             <span>SaaS Plan: {currentCoop.subscription_tier.replace('_', ' ')}</span>
           </button>
         </div>
       </div>
 
       {/* Top Executive Metric Cards (Prompt Section 3C) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
         {/* Metric 1 */}
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 mb-2">
@@ -375,26 +375,27 @@ export const CoopDashboard: React.FC = () => {
                     key={item.routeId}
                     className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3"
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                       <div className="min-w-0">
                         <span className="text-[10px] font-black uppercase text-cyan-700">
                           {item.routeCode}
                         </span>
-                        <h4 className="font-extrabold text-xs sm:text-sm text-cyan-950 truncate">
+                        <h4 className="font-extrabold text-xs sm:text-sm text-cyan-950 break-words">
                           {item.routeName}
                         </h4>
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <p className="text-[11px] text-slate-500 break-words">
                           Pinch point: {item.bottleneckSegment}
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-md border text-[10px] font-black shrink-0 ${meta.badgeClass}`}
+                        className={`px-2 py-0.5 rounded-md border text-[10px] font-black shrink-0 self-start ${meta.badgeClass}`}
                       >
                         +{item.avgDelayMins}m delay · {item.avgSpeedKph} km/h
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-7 gap-1.5 pt-1">
+                    <div className="overflow-x-auto no-scrollbar">
+                      <div className="grid grid-cols-7 gap-1 sm:gap-1.5 pt-1 min-w-[270px]">
                       {item.dailyDelays.map((dd) => (
                         <div
                           key={dd.day}
@@ -415,6 +416,7 @@ export const CoopDashboard: React.FC = () => {
                           <p className="text-[9px] font-bold text-slate-400">{dd.day}</p>
                         </div>
                       ))}
+                      </div>
                     </div>
                   </div>
                 );
@@ -526,10 +528,10 @@ export const CoopDashboard: React.FC = () => {
                 return (
                   <div
                     key={q.queue_id}
-                    className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs"
+                    className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
                   >
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-bold text-slate-800">
                           {veh?.body_number || 'PUV'} ({veh?.plate_number})
                         </span>
@@ -546,10 +548,10 @@ export const CoopDashboard: React.FC = () => {
                           {q.dispatch_status === 'Departed' ? 'DEPARTED' : 'BOARDING'}
                         </span>
                       </div>
-                      <p className="text-slate-500 mt-0.5">{rt?.route_name}</p>
+                      <p className="text-slate-500 mt-0.5 break-words">{rt?.route_name}</p>
                     </div>
 
-                    <div className="text-right">
+                    <div className="text-left sm:text-right shrink-0">
                       <span className="font-mono font-bold text-slate-700 block">
                         {q.current_passenger_count}/{veh?.max_passenger_capacity} Passengers
                       </span>
@@ -568,15 +570,15 @@ export const CoopDashboard: React.FC = () => {
 
       {/* TAB CONTENT: COMPLIANCE */}
       {activeTab === 'Compliance' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
-          <div className="flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="font-extrabold text-base text-cyan-950">LTFRB Regulatory Compliance</h3>
               <p className="text-xs text-slate-500">
                 Fleet franchise certificates, emission tests, and speed limiter verifications
               </p>
             </div>
-            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">
+            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs self-start sm:self-auto shrink-0">
               ✓ 100% Compliant
             </span>
           </div>

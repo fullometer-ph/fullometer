@@ -95,7 +95,7 @@ export const TrafficHotspotsPanel: React.FC<TrafficHotspotsPanelProps> = ({
         <button
           type="button"
           onClick={forceRefreshTraffic}
-          className="px-3 py-2 min-h-[40px] rounded-xl bg-cyan-800 hover:bg-cyan-700 text-cyan-50 border border-cyan-600/70 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition shrink-0"
+          className="w-full sm:w-auto px-3 py-2 min-h-[44px] rounded-xl bg-cyan-800 hover:bg-cyan-700 text-cyan-50 border border-cyan-600/70 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition shrink-0"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 shrink-0 ${
@@ -185,7 +185,7 @@ export const TrafficHotspotsPanel: React.FC<TrafficHotspotsPanelProps> = ({
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-extrabold text-xs sm:text-sm text-slate-900 truncate">
+                            <span className="font-extrabold text-xs sm:text-sm text-slate-900 break-words">
                               {h.name}
                             </span>
                             <span

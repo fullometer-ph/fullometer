@@ -55,32 +55,36 @@ export const DispatcherConsole: React.FC = () => {
                 <Radio className="w-3 h-3 animate-pulse" /> Terminal Live
               </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight">{activeTerminal.name}</h2>
-            <p className="text-xs text-cyan-100">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight break-words">
+              {activeTerminal.name}
+            </h2>
+            <p className="text-xs sm:text-sm text-cyan-100">
               Active Loading Bay Queue Operations &amp; Real-Time Fleet Turnover
             </p>
           </div>
 
           {/* Quick Emergency Pause & Profile Badge */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full md:w-auto">
             <button
               type="button"
               onClick={toggleEmergencyPause}
-              className={`px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
+              className={`w-full sm:w-auto px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-sm ${
                 isEmergencyPaused
                   ? 'bg-red-500 hover:bg-red-600 text-white animate-pulse'
                   : 'bg-cyan-900/90 hover:bg-cyan-950 text-white border border-cyan-700'
               }`}
             >
-              <AlertTriangle className="w-4 h-4 text-amber-400" />
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
               <span>{isEmergencyPaused ? 'EMERGENCY PAUSE ACTIVE' : 'Emergency Pause'}</span>
             </button>
 
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyan-900/90 border border-cyan-700 text-xs text-cyan-50">
-              <UserCheck className="w-4 h-4 text-cyan-300" />
-              <div>
-                <p className="font-bold text-white text-[11px] leading-none">{currentUser.full_name}</p>
-                <p className="text-[10px] text-cyan-200">Station Dispatcher #04</p>
+            <div className="flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-xl bg-cyan-900/90 border border-cyan-700 text-xs text-cyan-50">
+              <UserCheck className="w-4 h-4 text-cyan-300 shrink-0" />
+              <div className="min-w-0">
+                <p className="font-bold text-white text-[11px] leading-none truncate">
+                  {currentUser.full_name}
+                </p>
+                <p className="text-[10px] text-cyan-200 mt-0.5">Station Dispatcher #04</p>
               </div>
             </div>
           </div>
@@ -149,12 +153,12 @@ export const DispatcherConsole: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
               {isActiveBayHeld ? (
                 <button
                   type="button"
                   onClick={() => releaseHeldBay(activeBayNumber)}
-                  className="px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <PlayCircle className="w-4 h-4 shrink-0" />
                   <span>Release Bay {activeBayNumber} Units</span>
@@ -163,7 +167,7 @@ export const DispatcherConsole: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => toggleHoldBay(activeBayNumber)}
-                  className="px-4 py-2.5 min-h-[44px] rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <PauseCircle className="w-4 h-4 shrink-0" />
                   <span>Hold Bay {activeBayNumber} Dispatch</span>

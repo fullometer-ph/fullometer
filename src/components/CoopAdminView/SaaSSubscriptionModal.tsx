@@ -62,10 +62,22 @@ export const SaaSSubscriptionModal: React.FC<SaaSSubscriptionModalProps> = ({ on
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-3xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl text-slate-800 max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain">
-        <div className="flex items-start justify-between pb-4 border-b border-slate-100">
-          <div>
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Transport Cooperative SaaS Plans"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-3xl rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-8 shadow-2xl text-slate-800 max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain"
+      >
+        <div className="sm:hidden pb-3 flex justify-center">
+          <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+        </div>
+        <div className="flex items-start justify-between gap-2 pb-4 border-b border-slate-100">
+          <div className="min-w-0">
             <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-950 border border-cyan-200 text-[10px] font-black uppercase">
               B2B SaaS Subscriptions
             </span>
@@ -77,8 +89,10 @@ export const SaaSSubscriptionModal: React.FC<SaaSSubscriptionModalProps> = ({ on
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+            aria-label="Close subscription plans"
+            className="min-h-[44px] min-w-[44px] rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -145,12 +159,12 @@ export const SaaSSubscriptionModal: React.FC<SaaSSubscriptionModalProps> = ({ on
           })}
         </div>
 
-        <div className="mt-6 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
+        <div className="mt-6 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>Compliant with CDA & LTFRB PUV Modernization Program Guidelines</span>
+            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>Compliant with CDA &amp; LTFRB PUV Modernization Program Guidelines</span>
           </div>
-          <span className="font-mono text-slate-400">Billing ID: SUB-2026-9921</span>
+          <span className="font-mono text-slate-400 shrink-0">Billing ID: SUB-2026-9921</span>
         </div>
       </div>
     </div>

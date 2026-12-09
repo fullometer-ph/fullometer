@@ -146,22 +146,22 @@ export const ActiveRidePanel: React.FC<ActiveRidePanelProps> = ({ onOpenExactRid
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white text-slate-950 font-mono tabular-nums font-black text-sm tracking-wider">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white text-slate-950 font-mono tabular-nums font-black text-sm tracking-wider shrink-0">
               {activeRide.plate_number}
             </span>
             <div className="min-w-0">
-              <p className="text-sm sm:text-base font-extrabold text-white leading-tight truncate">
+              <p className="text-sm sm:text-base font-extrabold text-white leading-tight break-words">
                 {activeRide.body_number}
               </p>
-              <p className="text-[11px] text-cyan-200 truncate">
+              <p className="text-[11px] sm:text-xs text-cyan-200 break-words">
                 {activeRide.route_name}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
           <div className="flex flex-col items-start sm:items-end gap-0.5">
             <OccupancyBadge status={currentStatus} size="md" labelMode="luwag" />
             <span className="text-[11px] font-mono tabular-nums font-bold text-cyan-100">
@@ -172,7 +172,7 @@ export const ActiveRidePanel: React.FC<ActiveRidePanelProps> = ({ onOpenExactRid
           <button
             type="button"
             onClick={() => endRide('manual')}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer shrink-0 shadow-xs"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 shadow-xs"
           >
             <LogOut className="w-4 h-4 shrink-0" />
             <span>Got Off / End Ride</span>

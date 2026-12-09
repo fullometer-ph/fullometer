@@ -137,39 +137,43 @@ export const AdCampaignManager: React.FC = () => {
             </span>
             <span className="text-xs text-cyan-100">Batangas Corridor Merchant Ecosystem</span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black">Merchant Partnerships & Revenue Network</h2>
-          <p className="text-xs text-cyan-100">
+          <h2 className="text-xl sm:text-2xl lg:text-3xl font-black break-words">
+            Merchant Partnerships &amp; Revenue Network
+          </h2>
+          <p className="text-xs sm:text-sm text-cyan-100">
             Monetize commuter dwell time &amp; transit routes along the Bauan – San Pascual – Batangas City corridor
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full md:w-auto">
           <button
+            type="button"
             onClick={() => {
               playChime('click');
               setShowRouteModal(true);
             }}
-            className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black flex items-center gap-2 cursor-pointer shadow-md shadow-amber-500/20 min-h-[44px]"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-amber-500/20 min-h-[44px]"
           >
-            <RouteIcon className="w-4 h-4 text-slate-950" />
+            <RouteIcon className="w-4 h-4 text-slate-950 shrink-0" />
             <span>+ Add Route Voucher</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               playChime('click');
               setShowTerminalModal(true);
             }}
-            className="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-md shadow-cyan-950/30 border border-cyan-400/40 min-h-[44px]"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-cyan-950/30 border border-cyan-400/40 min-h-[44px]"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>+ Terminal Geofence Ad</span>
           </button>
         </div>
       </div>
 
       {/* Top Portal Navigation Tabs */}
-      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-4 gap-1.5">
+      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-2 lg:grid-cols-4 gap-1.5">
         <button
           onClick={() => {
             playChime('click');
@@ -240,7 +244,7 @@ export const AdCampaignManager: React.FC = () => {
       {portalSection === 'campaigns' && (
         <div className="space-y-6">
           {/* Ad Performance KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between text-slate-500 mb-2">
                 <span className="text-xs font-bold uppercase tracking-wider">Total Impressions</span>
@@ -417,7 +421,7 @@ export const AdCampaignManager: React.FC = () => {
       {portalSection === 'revenue' && (
         <div className="space-y-6">
           {/* Revenue Breakdown Top Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
             <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between">
                 <span>Total Platform Revenue</span>
@@ -679,7 +683,7 @@ export const AdCampaignManager: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0 w-full lg:w-auto">
                       <select
                         value={selectedTermId}
                         onChange={(e) =>
@@ -689,7 +693,7 @@ export const AdCampaignManager: React.FC = () => {
                           }))
                         }
                         aria-label={`Assigned terminal for ${req.applicantName}`}
-                        className="px-2.5 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                        className="w-full sm:w-auto px-2.5 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
                       >
                         {terminals.map((t) => (
                           <option key={t.terminal_id} value={t.terminal_id}>
@@ -706,9 +710,9 @@ export const AdCampaignManager: React.FC = () => {
                           await reviewPortalAccessRequest(req.uid, 'rejected', selectedTermId);
                           setReviewingUid(null);
                         }}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition"
+                        className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer transition"
                       >
-                        <UserX className="w-4 h-4" />
+                        <UserX className="w-4 h-4 shrink-0" />
                         <span>Decline</span>
                       </button>
 
@@ -720,9 +724,9 @@ export const AdCampaignManager: React.FC = () => {
                           await reviewPortalAccessRequest(req.uid, 'approved', selectedTermId);
                           setReviewingUid(null);
                         }}
-                        className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0A5A70] hover:bg-[#08485A] text-white text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition shadow-xs"
+                        className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#0A5A70] hover:bg-[#08485A] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer transition shadow-xs"
                       >
-                        <UserCheck className="w-4 h-4 text-[#19D3A2]" />
+                        <UserCheck className="w-4 h-4 text-[#19D3A2] shrink-0" />
                         <span>{req.status === 'approved' ? 'Approved' : 'Approve'}</span>
                       </button>
                     </div>
@@ -736,8 +740,17 @@ export const AdCampaignManager: React.FC = () => {
 
       {/* New Terminal Campaign Modal */}
       {showTerminalModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain rounded-3xl bg-white p-6 shadow-2xl text-slate-800">
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
+          onClick={() => setShowTerminalModal(false)}
+        >
+          <div
+            className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl text-slate-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sm:hidden pb-3 flex justify-center">
+              <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+            </div>
             <h3 className="text-base font-black text-cyan-950 pb-2 border-b border-slate-100">
               Create Geofenced Terminal Ad
             </h3>
