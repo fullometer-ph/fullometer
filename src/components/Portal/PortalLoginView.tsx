@@ -18,6 +18,10 @@ import {
   Loader2,
   LogOut,
   Send,
+  Copy,
+  Check,
+  Sparkles,
+  User as UserIcon,
 } from 'lucide-react';
 
 const RESTRICTED_ROLES: Array<Exclude<UserRole, 'Commuter'>> = [
@@ -50,6 +54,7 @@ export const PortalLoginView: React.FC = () => {
     submitPortalAccessRequest,
     switchRole,
     signOut,
+    quickDemoSignIn,
   } = useApp();
 
   const [selectedRole, setSelectedRole] = useState<Exclude<UserRole, 'Commuter'>>(
@@ -77,7 +82,27 @@ export const PortalLoginView: React.FC = () => {
   const [notes, setNotes] = useState('');
 
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ text: string; isError: boolean } | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    text: string;
+    isError: boolean;
+    errorCode?: string;
+  } | null>(null);
+
+  const currentHostname =
+    typeof window !== 'undefined' && window.location.hostname
+      ? window.location.hostname
+      : 'localhost';
+
+  const handleCopyDomain = async () => {
+    try {
+      await navigator.clipboard?.writeText(currentHostname);
+    } catch {
+      // ignore if clipboard unavailable
+    }
+    setCopiedDomain(true);
+    setTimeout(() => setCopiedDomain(false), 2500);
+  };
 
   useEffect(() => {
     setSelectedRole(portalPreferredRole);
@@ -107,7 +132,7 @@ export const PortalLoginView: React.FC = () => {
       setOtpConfirmation(res.confirmation);
       setFeedback({ text: res.message, isError: false });
     } else {
-      setFeedback({ text: res.message, isError: true });
+      setFeedback({ text: res.message, isError: true, errorCode: res.errorCode });
     }
   };
 
@@ -123,7 +148,7 @@ export const PortalLoginView: React.FC = () => {
       assignedTerminalId,
     });
     setBusy(false);
-    setFeedback({ text: res.message, isError: !res.success });
+    setFeedback({ text: res.message, isError: !res.success, errorCode: res.errorCode });
   };
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
@@ -133,7 +158,7 @@ export const PortalLoginView: React.FC = () => {
     const res = await signInWithEmailPassword(email, password);
     setBusy(false);
     if (!res.success) {
-      setFeedback({ text: res.message, isError: true });
+      setFeedback({ text: res.message, isError: true, errorCode: res.errorCode });
     }
   };
 
@@ -158,6 +183,10 @@ export const PortalLoginView: React.FC = () => {
     setBusy(false);
     setFeedback({ text: res.message, isError: !res.success });
   };
+
+  const isUnauthorizedDomainError =
+    feedback?.errorCode === 'auth/unauthorized-domain' ||
+    Boolean(feedback?.text.toLowerCase().includes('authorized domains'));
 
   return (
     <div className="max-w-2xl mx-auto py-2 sm:py-6 space-y-5">
@@ -366,7 +395,11 @@ export const PortalLoginView: React.FC = () => {
                       const res = await signInWithGoogle(selectedRole);
                       setBusy(false);
                       if (!res.success || res.pendingApproval) {
-                        setFeedback({ text: res.message, isError: !res.success });
+                        setFeedback({
+                          text: res.message,
+                          isError: !res.success,
+                          errorCode: res.errorCode,
+                        });
                       }
                     }}
                     className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-900 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition"
@@ -524,14 +557,108 @@ export const PortalLoginView: React.FC = () => {
 
           {feedback && (
             <div
-              className={`p-3 rounded-xl text-xs font-semibold flex items-start gap-2 border ${
-                feedback.isError
+              role="alert"
+              className={`p-3 rounded-xl text-xs font-semibold border space-y-2 ${
+                isUnauthorizedDomainError
+                  ? 'bg-amber-50 border-amber-300 text-amber-950'
+                  : feedback.isError
                   ? 'bg-rose-50 border-rose-200 text-rose-800'
                   : 'bg-emerald-50 border-emerald-200 text-emerald-800'
               }`}
             >
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{feedback.text}</span>
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="leading-snug">{feedback.text}</p>
+                  {isUnauthorizedDomainError && (
+                    <p className="text-[11px] font-medium text-amber-900">
+                      Copy this domain into Firebase Authorized domains, or launch any role in Demo Mode below:
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {isUnauthorizedDomainError && (
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-amber-200 rounded-lg px-2.5 py-2">
+                  <code className="text-[11px] font-mono font-bold text-slate-800 break-all">
+                    {currentHostname}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyDomain}
+                    className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#0A5A70] hover:bg-[#08485a] text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition shrink-0"
+                  >
+                    {copiedDomain ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#19D3A2]" />
+                        <span>Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy Domain</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* One-Click Demo Role Sign-In Fallback */}
+          {!hasApprovedAccess && (
+            <div className="p-4 rounded-2xl bg-[#EAF6F8] border border-[#1597B3]/30 space-y-2.5">
+              <div>
+                <h3 className="text-xs font-black text-[#0A5A70] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#1597B3] shrink-0" />
+                  <span>Continue in Demo Mode (No Firebase Required)</span>
+                </h3>
+                <p className="text-[11px] text-slate-600 mt-0.5">
+                  One-click local sign-in for live demos and testing on any domain.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => quickDemoSignIn('Commuter')}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-cyan-50 border border-cyan-200 text-xs font-extrabold text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <UserIcon className="w-3.5 h-3.5 text-[#0A5A70] shrink-0" />
+                  <span>Commuter</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickDemoSignIn('Dispatcher')}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-cyan-50 border border-cyan-200 text-xs font-extrabold text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5 text-[#0A5A70] shrink-0" />
+                  <span>Dispatcher</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickDemoSignIn('Coop_Admin')}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-cyan-50 border border-cyan-200 text-xs font-extrabold text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-[#0A5A70] shrink-0" />
+                  <span>Co-op Operator</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickDemoSignIn('LGU_Analyst')}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-cyan-50 border border-cyan-200 text-xs font-extrabold text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <BarChart3 className="w-3.5 h-3.5 text-[#0A5A70] shrink-0" />
+                  <span>City LGU Analytics</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickDemoSignIn('System_Admin')}
+                  className="col-span-2 sm:col-span-2 min-h-[44px] px-3 py-2 rounded-xl bg-[#0A5A70] hover:bg-[#08485a] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#19D3A2] shrink-0" />
+                  <span>System Admin</span>
+                </button>
+              </div>
             </div>
           )}
         </div>

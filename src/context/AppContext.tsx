@@ -20,6 +20,7 @@ import {
   db,
   OperationType,
   handleFirestoreError,
+  extractFirebaseAuthCode,
   mapFirebaseAuthError,
   signInWithGooglePopup,
   signInWithEmail,
@@ -97,6 +98,7 @@ import {
 } from '../utils/trafficEngine';
 
 const PITCH_MODE_STORAGE_KEY = 'fullometer_pitch_mode_v1';
+const DEMO_SESSION_STORAGE_KEY = 'fullometer_demo_session_v1';
 const FAV_ROUTES_STORAGE_KEY = 'fullometer_fav_routes_v1';
 const FAV_STOPS_STORAGE_KEY = 'fullometer_fav_stops_v1';
 const ACTIVE_RIDE_STORAGE_KEY = 'fullometer_active_ride_v1';
@@ -107,8 +109,38 @@ function todayDateKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function loadSavedDemoSession(): AuthSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(DEMO_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthSession;
+    if (parsed && parsed.isDemoMode && parsed.approvedRole) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function getAppRootPathname(): string {
+  if (typeof window === 'undefined') return '/';
+  const pathname = window.location.pathname || '/';
+  if (pathname.endsWith('/portal/login')) {
+    return pathname.slice(0, -'portal/login'.length) || '/';
+  }
+  if (pathname.endsWith('/portal/login/')) {
+    return pathname.slice(0, -'portal/login/'.length) || '/';
+  }
+  return pathname.endsWith('/') ? pathname : `${pathname}/`;
+}
+
 function getAppBasePath(): string {
   const base = import.meta.env.BASE_URL || '/';
+  if (base === './' || base === '.') {
+    return getAppRootPathname();
+  }
   return base.endsWith('/') ? base : `${base}/`;
 }
 
@@ -123,6 +155,7 @@ function getPathFromLocation(): '/' | '/portal/login' {
   if (
     relativePath.startsWith('/portal/login') ||
     pathname.endsWith('/portal/login') ||
+    pathname.endsWith('/portal/login/') ||
     search.get('portal') === 'login' ||
     hash.includes('portal/login')
   ) {
@@ -166,28 +199,28 @@ interface AppContextType {
   // Real Auth Methods
   signInWithGoogle: (
     requestedStaffRole?: Exclude<UserRole, 'Commuter'>
-  ) => Promise<{ success: boolean; message: string; pendingApproval?: boolean }>;
+  ) => Promise<{ success: boolean; message: string; pendingApproval?: boolean; errorCode?: string }>;
   signInWithEmailPassword: (
     email: string,
     password: string
-  ) => Promise<{ success: boolean; message: string }>;
+  ) => Promise<{ success: boolean; message: string; errorCode?: string }>;
   registerWithEmailPassword: (params: {
     email: string;
     password: string;
     fullName: string;
-  }) => Promise<{ success: boolean; message: string }>;
-  sendVerificationEmailAction: () => Promise<{ success: boolean; message: string }>;
-  sendPasswordResetAction: (email: string) => Promise<{ success: boolean; message: string }>;
+  }) => Promise<{ success: boolean; message: string; errorCode?: string }>;
+  sendVerificationEmailAction: () => Promise<{ success: boolean; message: string; errorCode?: string }>;
+  sendPasswordResetAction: (email: string) => Promise<{ success: boolean; message: string; errorCode?: string }>;
   sendDispatcherOtp: (
     phoneNumber: string,
     recaptchaContainerId: string
-  ) => Promise<{ success: boolean; confirmation?: ConfirmationResult; message: string }>;
+  ) => Promise<{ success: boolean; confirmation?: ConfirmationResult; message: string; errorCode?: string }>;
   verifyDispatcherOtp: (params: {
     confirmation: ConfirmationResult;
     code: string;
     fullName?: string;
     assignedTerminalId?: string;
-  }) => Promise<{ success: boolean; message: string }>;
+  }) => Promise<{ success: boolean; message: string; errorCode?: string }>;
   submitPortalAccessRequest: (params: {
     requestedRole: Exclude<UserRole, 'Commuter'>;
     organization: string;
@@ -378,20 +411,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadSavedDemoSession());
   const [portalAccessRequest, setPortalAccessRequest] = useState<PortalAccessRequest | null>(null);
   const [pendingPortalRequests, setPendingPortalRequests] = useState<PortalAccessRequest[]>([]);
 
-  // Subtle Demo / Pitch Mode (OFF by default)
+  // Subtle Demo / Pitch Mode (enabled automatically when a local Demo session is active)
   const [pitchModeEnabled, setPitchModeEnabledState] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(PITCH_MODE_STORAGE_KEY) === 'true';
+      return localStorage.getItem(PITCH_MODE_STORAGE_KEY) === 'true' || Boolean(loadSavedDemoSession());
     } catch {
-      return false;
+      return Boolean(loadSavedDemoSession());
     }
   });
 
-  const [currentUserRole, setCurrentUserRole] = useState<UserRole>('Commuter');
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>(
+    () => loadSavedDemoSession()?.approvedRole || 'Commuter'
+  );
   const [currentPath, setCurrentPath] = useState<'/' | '/portal/login'>(getPathFromLocation);
   const [portalPreferredRole, setPortalPreferredRole] =
     useState<Exclude<UserRole, 'Commuter'>>('Dispatcher');
@@ -759,6 +794,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       signedInAt: new Date().toISOString(),
     };
 
+    try {
+      localStorage.removeItem(DEMO_SESSION_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
     setAuthSession(session);
     setUsers((prev) => {
       const exists = prev.some((u) => u.user_id === fbUser.uid);
@@ -1124,6 +1164,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // ignore
       }
       if (!enabled) {
+        try {
+          localStorage.removeItem(DEMO_SESSION_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
         setAuthSession((prev) => (prev?.isDemoMode ? null : prev));
         setCurrentUserRole(authSession && !authSession.isDemoMode && authSession.approvalStatus === 'approved' ? authSession.approvedRole : 'Commuter');
         pushToast('Demo / Pitch Mode turned off. Real Firebase RBAC active.', 'info');
@@ -1139,6 +1184,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (role: UserRole) => {
       if (role === 'Commuter') return true;
       if (pitchModeEnabled) return true;
+      if (authSession?.isDemoMode && authSession.approvedRole === role) return true;
       if (!authSession || authSession.isDemoMode) return false;
       if (
         role === 'System_Admin' &&
@@ -1184,7 +1230,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (role === 'Commuter') {
         setCurrentPath('/');
         try {
-          if (window.location.pathname !== '/') window.history.pushState({}, '', '/');
+          const root = getAppRootPathname();
+          if (window.location.pathname !== root) window.history.pushState({}, '', root);
         } catch {
           // ignore
         }
@@ -1204,7 +1251,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentUserRole(role);
         setCurrentPath('/');
         try {
-          if (window.location.pathname !== '/') window.history.pushState({}, '', '/');
+          const root = getAppRootPathname();
+          if (window.location.pathname !== root) window.history.pushState({}, '', root);
         } catch {
           // ignore
         }
@@ -1255,8 +1303,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast(`Signed in as ${fbUser.displayName || fbUser.email || 'Commuter'}`, 'success');
         return { success: true, message: 'Signed in with Google.' };
       } catch (err) {
-        const msg = mapFirebaseAuthError(err);
-        return { success: false, message: msg };
+        return {
+          success: false,
+          message: mapFirebaseAuthError(err),
+          errorCode: extractFirebaseAuthCode(err),
+        };
       }
     },
     [hydrateFirebaseUser, playChime, triggerHaptic, navigateTo, pushToast]
@@ -1273,7 +1324,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast(`Signed in as ${fbUser.displayName || fbUser.email}`, 'success');
         return { success: true, message: 'Signed in successfully.' };
       } catch (err) {
-        return { success: false, message: mapFirebaseAuthError(err) };
+        return {
+          success: false,
+          message: mapFirebaseAuthError(err),
+          errorCode: extractFirebaseAuthCode(err),
+        };
       }
     },
     [hydrateFirebaseUser, playChime, triggerHaptic, pushToast]
@@ -1295,7 +1350,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           message: 'Account created. Verification email sent!',
         };
       } catch (err) {
-        return { success: false, message: mapFirebaseAuthError(err) };
+        return {
+          success: false,
+          message: mapFirebaseAuthError(err),
+          errorCode: extractFirebaseAuthCode(err),
+        };
       }
     },
     [hydrateFirebaseUser, playChime, pushToast]
@@ -1307,7 +1366,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pushToast('Verification email resent. Please check your inbox.', 'info');
       return { success: true, message: 'Verification email sent.' };
     } catch (err) {
-      return { success: false, message: mapFirebaseAuthError(err) };
+      return {
+        success: false,
+        message: mapFirebaseAuthError(err),
+        errorCode: extractFirebaseAuthCode(err),
+      };
     }
   }, [pushToast]);
 
@@ -1321,7 +1384,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Password reset link sent to your email.', 'info');
         return { success: true, message: 'Password reset link sent.' };
       } catch (err) {
-        return { success: false, message: mapFirebaseAuthError(err) };
+        return {
+          success: false,
+          message: mapFirebaseAuthError(err),
+          errorCode: extractFirebaseAuthCode(err),
+        };
       }
     },
     [pushToast]
@@ -1341,7 +1408,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast(`6-digit OTP sent via SMS to ${normalized}`, 'info');
         return { success: true, confirmation, message: `OTP sent to ${normalized}.` };
       } catch (err) {
-        return { success: false, message: mapFirebaseAuthError(err) };
+        return {
+          success: false,
+          message: mapFirebaseAuthError(err),
+          errorCode: extractFirebaseAuthCode(err),
+        };
       }
     },
     [pushToast]
@@ -1365,7 +1436,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Phone number verified via SMS OTP.', 'success');
         return { success: true, message: 'Phone OTP verified.' };
       } catch (err) {
-        return { success: false, message: mapFirebaseAuthError(err) };
+        return {
+          success: false,
+          message: mapFirebaseAuthError(err),
+          errorCode: extractFirebaseAuthCode(err),
+        };
       }
     },
     [hydrateFirebaseUser, playChime, triggerHaptic, pushToast]
@@ -1514,7 +1589,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [firebaseUser, pushToast]
   );
 
-  // Pitch Mode Quick Demo Sign-In (Available ONLY when Pitch Mode is toggled ON)
+  // Local Demo Role Sign-In (Works seamlessly without Firebase auth or domain setup)
   const quickDemoSignIn = useCallback(
     (role: UserRole) => {
       const meta = ROLE_ACCOUNTS_META[role];
@@ -1534,13 +1609,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isPitchMode: true,
         signedInAt: new Date().toISOString(),
       };
+      try {
+        localStorage.setItem(DEMO_SESSION_STORAGE_KEY, JSON.stringify(session));
+        localStorage.setItem(PITCH_MODE_STORAGE_KEY, 'true');
+      } catch {
+        // ignore storage errors
+      }
+      setPitchModeEnabledState(true);
       setAuthSession(session);
       setCurrentUserRole(role);
       setIsLoginModalOpen(false);
       navigateTo('/');
       playChime('report');
+      pushToast(`Signed in locally in Demo Mode as ${meta.shortLabel}.`, 'success');
     },
-    [users, navigateTo, playChime]
+    [users, navigateTo, playChime, pushToast]
   );
 
   const signInWithCredentials = useCallback(
@@ -1574,6 +1657,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPortalAccessRequest(null);
     setPitchModeEnabledState(false);
     try {
+      localStorage.removeItem(DEMO_SESSION_STORAGE_KEY);
       localStorage.setItem(PITCH_MODE_STORAGE_KEY, 'false');
     } catch {
       // ignore
@@ -1581,7 +1665,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUserRole('Commuter');
     setCurrentPath('/');
     try {
-      if (window.location.pathname !== '/') window.history.pushState({}, '', '/');
+      const root = getAppRootPathname();
+      if (window.location.pathname !== root) window.history.pushState({}, '', root);
     } catch {
       // ignore
     }

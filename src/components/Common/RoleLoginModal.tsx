@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ROLE_ACCOUNTS_META } from '../../data/roleAccounts';
+import { UserRole } from '../../types';
 import {
   X,
   Mail,
@@ -13,7 +14,50 @@ import {
   EyeOff,
   ShieldCheck,
   Building2,
+  Copy,
+  Check,
+  Sparkles,
+  ClipboardCheck,
+  BarChart3,
 } from 'lucide-react';
+
+const DEMO_ROLE_BUTTONS: Array<{
+  role: UserRole;
+  label: string;
+  sublabel: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    role: 'Commuter',
+    label: 'Commuter',
+    sublabel: 'Reports & saved stops',
+    icon: <UserIcon className="w-3.5 h-3.5 shrink-0" />,
+  },
+  {
+    role: 'Dispatcher',
+    label: 'Dispatcher',
+    sublabel: 'Bay queue control',
+    icon: <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />,
+  },
+  {
+    role: 'Coop_Admin',
+    label: 'Co-op Operator',
+    sublabel: 'Fleet & trips SaaS',
+    icon: <Building2 className="w-3.5 h-3.5 shrink-0" />,
+  },
+  {
+    role: 'LGU_Analyst',
+    label: 'City LGU Analytics',
+    sublabel: 'Corridor flow data',
+    icon: <BarChart3 className="w-3.5 h-3.5 shrink-0" />,
+  },
+  {
+    role: 'System_Admin',
+    label: 'System Admin',
+    sublabel: 'Full platform access',
+    icon: <ShieldCheck className="w-3.5 h-3.5 shrink-0" />,
+  },
+];
 
 export const RoleLoginModal: React.FC = () => {
   const {
@@ -28,6 +72,7 @@ export const RoleLoginModal: React.FC = () => {
     signOut,
     navigateTo,
     openSettingsModal,
+    quickDemoSignIn,
   } = useApp();
 
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
@@ -36,17 +81,38 @@ export const RoleLoginModal: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ text: string; isError: boolean } | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    text: string;
+    isError: boolean;
+    errorCode?: string;
+  } | null>(null);
+
+  const currentHostname =
+    typeof window !== 'undefined' && window.location.hostname
+      ? window.location.hostname
+      : 'localhost';
 
   useEffect(() => {
     if (isLoginModalOpen) {
       setFeedback(null);
       setBusy(false);
       setPassword('');
+      setCopiedDomain(false);
     }
   }, [isLoginModalOpen]);
 
   if (!isLoginModalOpen) return null;
+
+  const handleCopyDomain = async () => {
+    try {
+      await navigator.clipboard?.writeText(currentHostname);
+    } catch {
+      // Clipboard fallback ignored if blocked
+    }
+    setCopiedDomain(true);
+    setTimeout(() => setCopiedDomain(false), 2500);
+  };
 
   const handleGoogleSignIn = async () => {
     setBusy(true);
@@ -54,7 +120,7 @@ export const RoleLoginModal: React.FC = () => {
     const res = await signInWithGoogle();
     setBusy(false);
     if (!res.success) {
-      setFeedback({ text: res.message, isError: true });
+      setFeedback({ text: res.message, isError: true, errorCode: res.errorCode });
     }
   };
 
@@ -80,13 +146,13 @@ export const RoleLoginModal: React.FC = () => {
       });
       setBusy(false);
       if (!res.success) {
-        setFeedback({ text: res.message, isError: true });
+        setFeedback({ text: res.message, isError: true, errorCode: res.errorCode });
       }
     } else {
       const res = await signInWithEmailPassword(email, password);
       setBusy(false);
       if (!res.success) {
-        setFeedback({ text: res.message, isError: true });
+        setFeedback({ text: res.message, isError: true, errorCode: res.errorCode });
       }
     }
   };
@@ -95,8 +161,12 @@ export const RoleLoginModal: React.FC = () => {
     setBusy(true);
     const res = await sendPasswordResetAction(email);
     setBusy(false);
-    setFeedback({ text: res.message, isError: !res.success });
+    setFeedback({ text: res.message, isError: !res.success, errorCode: res.errorCode });
   };
+
+  const isUnauthorizedDomainError =
+    feedback?.errorCode === 'auth/unauthorized-domain' ||
+    Boolean(feedback?.text.toLowerCase().includes('authorized domains'));
 
   return (
     <div
@@ -343,14 +413,51 @@ export const RoleLoginModal: React.FC = () => {
 
                 {feedback && (
                   <div
-                    className={`p-3 rounded-xl text-xs font-semibold flex items-start gap-2 border ${
-                      feedback.isError
+                    role="alert"
+                    className={`p-3 rounded-xl text-xs font-semibold border space-y-2 ${
+                      isUnauthorizedDomainError
+                        ? 'bg-amber-50 border-amber-300 text-amber-950'
+                        : feedback.isError
                         ? 'bg-rose-50 border-rose-200 text-rose-800'
                         : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                     }`}
                   >
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{feedback.text}</span>
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="leading-snug">{feedback.text}</p>
+                        {isUnauthorizedDomainError && (
+                          <p className="text-[11px] font-medium text-amber-900">
+                            Add this hostname to Authorized domains, or sign in locally with Demo Mode below:
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {isUnauthorizedDomainError && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-amber-200 rounded-lg px-2.5 py-2">
+                        <code className="text-[11px] font-mono font-bold text-slate-800 break-all">
+                          {currentHostname}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={handleCopyDomain}
+                          className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#0A5A70] hover:bg-[#08485a] text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition shrink-0"
+                        >
+                          {copiedDomain ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-[#19D3A2]" />
+                              <span>Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy Domain</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -367,11 +474,85 @@ export const RoleLoginModal: React.FC = () => {
                 </button>
               </form>
 
+              {/* One-Click Demo Role Sign-In Fallback */}
+              <div className="p-3.5 rounded-2xl bg-[#EAF6F8] border border-[#1597B3]/30 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-xs font-black text-[#0A5A70] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#1597B3] shrink-0" />
+                      <span>Continue in Demo Mode (No Firebase Required)</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                      Pick a role to test every portal, live reporting &amp; analytics locally.
+                    </p>
+                  </div>
+                  {authSession?.isDemoMode && (
+                    <span className="px-2 py-0.5 rounded-md bg-[#19D3A2] text-[#0A5A70] text-[10px] font-black shrink-0">
+                      Active
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {DEMO_ROLE_BUTTONS.map((btn, idx) => {
+                    const isCurrentDemo =
+                      Boolean(authSession?.isDemoMode) && authSession?.approvedRole === btn.role;
+                    return (
+                      <button
+                        key={btn.role}
+                        type="button"
+                        onClick={() => quickDemoSignIn(btn.role)}
+                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center gap-2 transition cursor-pointer ${
+                          idx === DEMO_ROLE_BUTTONS.length - 1 ? 'col-span-2' : ''
+                        } ${
+                          isCurrentDemo
+                            ? 'bg-[#0A5A70] text-white border-[#0A5A70] shadow-xs'
+                            : 'bg-white hover:bg-cyan-50 text-slate-800 border-cyan-200'
+                        }`}
+                      >
+                        <span
+                          className={`shrink-0 ${
+                            isCurrentDemo ? 'text-[#19D3A2]' : 'text-[#0A5A70]'
+                          }`}
+                        >
+                          {btn.icon}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[11px] font-extrabold leading-tight truncate">
+                            {btn.label}
+                          </span>
+                          <span
+                            className={`block text-[10px] leading-tight truncate ${
+                              isCurrentDemo ? 'text-cyan-100' : 'text-slate-500'
+                            }`}
+                          >
+                            {btn.sublabel}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {authSession?.isDemoMode && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await signOut();
+                      closeLoginModal();
+                    }}
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-extrabold cursor-pointer transition"
+                  >
+                    Exit Demo Mode (Switch to Guest)
+                  </button>
+                )}
+              </div>
+
               <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
                 <button
                   type="button"
                   onClick={closeLoginModal}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#EAF6F8] hover:bg-cyan-100 text-[#0A5A70] text-xs font-bold transition cursor-pointer"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A5A70] text-xs font-bold transition cursor-pointer"
                 >
                   Continue Browsing as Guest (No Login Required)
                 </button>

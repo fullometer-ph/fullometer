@@ -115,9 +115,23 @@ export async function testConnection(): Promise<boolean> {
 
 void testConnection();
 
+export function extractFirebaseAuthCode(error: unknown): string {
+  if (!error || typeof error !== 'object') return '';
+  const rawCode = (error as { code?: unknown }).code;
+  if (typeof rawCode === 'string' && rawCode.trim()) return rawCode.trim().toLowerCase();
+  const rawMessage = (error as { message?: unknown }).message;
+  if (typeof rawMessage === 'string') {
+    const match = rawMessage.match(/auth\/[a-z0-9-]+/i);
+    if (match) return match[0].toLowerCase();
+  }
+  return '';
+}
+
 export function mapFirebaseAuthError(error: unknown): string {
-  const code = (error as { code?: string })?.code || '';
+  const code = extractFirebaseAuthCode(error);
   switch (code) {
+    case 'auth/unauthorized-domain':
+      return 'This domain is not yet authorized in Firebase Console (Authentication → Settings → Authorized domains).';
     case 'auth/popup-closed-by-user':
       return 'Sign-in window was closed before completing.';
     case 'auth/popup-blocked':
@@ -135,7 +149,7 @@ export function mapFirebaseAuthError(error: unknown): string {
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a moment before trying again.';
     case 'auth/operation-not-allowed':
-      return 'This sign-in method is not enabled yet in Firebase Console Authentication settings.';
+      return 'This sign-in method is not enabled yet in Firebase Console (Authentication → Sign-in method).';
     case 'auth/invalid-phone-number':
       return 'Enter a valid Philippine mobile number (e.g. +639171234567).';
     case 'auth/invalid-verification-code':
@@ -143,7 +157,7 @@ export function mapFirebaseAuthError(error: unknown): string {
     case 'auth/code-expired':
       return 'Verification code expired. Please request a new OTP.';
     case 'auth/network-request-failed':
-      return 'Network error while reaching authentication servers. Check your connection.';
+      return 'Network error while reaching authentication servers. Check your connection or continue in Demo Mode below.';
     default:
       return error instanceof Error ? error.message : 'Authentication failed. Please try again.';
   }
