@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "FullOMeter",
+  "short_name": "FullOMeter",
+  "description": "Crowdsourced Philippine public transit occupancy & queue tracker with real-time Maluwag, Kalahati, and Puno status.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0E7490",
+  "theme_color": "#0E7490",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.ico",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

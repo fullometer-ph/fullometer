@@ -1,0 +1,6 @@
+{
+  "name": "FullOMeter (PunoMeter)",
+  "description": "Crowdsourced Batangas City public transit occupancy & terminal queue tracker for Bauan, Lipa, Capitolio, Bagong Bayan, Alangilan, and Balagtas PUVs with real-time Maluwag/Kalahati/Puno status.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

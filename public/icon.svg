@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A2530" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <linearGradient id="meterGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="50%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#EF4444" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Rounded Base Background -->
+  <rect width="512" height="512" rx="128" fill="url(#bg)" />
+  
+  <!-- Outer Glow Ring -->
+  <circle cx="256" cy="256" r="210" fill="none" stroke="#334155" stroke-width="8" opacity="0.4" />
+  
+  <!-- Capacity Speedometer Arc -->
+  <!-- Maluwag Segment -->
+  <path d="M 120 320 A 170 170 0 0 1 180 145" fill="none" stroke="#10B981" stroke-width="24" stroke-linecap="round" />
+  <!-- Kalahati Segment -->
+  <path d="M 205 130 A 170 170 0 0 1 307 130" fill="none" stroke="#F59E0B" stroke-width="24" stroke-linecap="round" />
+  <!-- Puno Segment -->
+  <path d="M 332 145 A 170 170 0 0 1 392 320" fill="none" stroke="#EF4444" stroke-width="24" stroke-linecap="round" />
+  
+  <!-- Central Philippine PUV Modern Jeepney / UV Silhouette -->
+  <g transform="translate(136, 185) scale(0.47)">
+    <!-- Vehicle Body -->
+    <rect x="50" y="80" width="412" height="200" rx="36" fill="#0066FF" />
+    <path d="M 50 160 L 20 200 L 20 270 L 50 280 Z" fill="#0052CC" />
+    <path d="M 462 160 L 492 200 L 492 270 L 462 280 Z" fill="#0052CC" />
+    
+    <!-- Windshield & Windows -->
+    <rect x="80" y="110" width="100" height="70" rx="12" fill="#E0F2FE" />
+    <rect x="200" y="110" width="90" height="70" rx="12" fill="#E0F2FE" />
+    <rect x="310" y="110" width="110" height="70" rx="12" fill="#E0F2FE" />
+    
+    <!-- Route Signboard -->
+    <rect x="150" y="45" width="212" height="42" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="4" />
+    <text x="256" y="74" font-family="sans-serif" font-weight="900" font-size="22" fill="#1E293B" text-anchor="middle">PUNOMETER</text>
+    
+    <!-- Headlights -->
+    <circle cx="85" cy="245" r="18" fill="#FEF08A" />
+    <circle cx="427" cy="245" r="18" fill="#FEF08A" />
+    <rect x="130" y="235" width="252" height="20" rx="6" fill="#1E293B" />
+    
+    <!-- Wheels -->
+    <circle cx="120" cy="285" r="38" fill="#0F172A" />
+    <circle cx="120" cy="285" r="18" fill="#94A3B8" />
+    <circle cx="392" cy="285" r="38" fill="#0F172A" />
+    <circle cx="392" cy="285" r="18" fill="#94A3B8" />
+  </g>
+  
+  <!-- Live Signal Dot -->
+  <circle cx="256" cy="385" r="14" fill="#10B981" />
+  <circle cx="256" cy="385" r="26" fill="none" stroke="#10B981" stroke-width="3" opacity="0.6" />
+  
+  <!-- Title in Icon -->
+  <text x="256" y="445" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="32" fill="#FFFFFF" text-anchor="middle" letter-spacing="2">PUNOMETER</text>
+  <text x="256" y="475" font-family="system-ui, -apple-system, sans-serif" font-weight="600" font-size="18" fill="#94A3B8" text-anchor="middle" letter-spacing="1">LIVE PUV QUEUES</text>
+</svg>

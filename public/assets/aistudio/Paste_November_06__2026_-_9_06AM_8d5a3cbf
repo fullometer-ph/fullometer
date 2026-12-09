@@ -1,0 +1,491 @@
+Here is a comprehensive, production-grade 2,500-word app builder prompt tailored directly for modern AI app generators (like Bubble, Bolt, Cursor, or v0). You can copy and paste this entire block directly into your generator input field.
+
+---
+
+# FullOMeter (PunoMeter): Production-Grade AI App Builder & System Architecture Prompt
+
+## 1. System Context & Product Vision
+
+### Executive Summary
+
+Build **FullOMeter (locally branded as PunoMeter)**, a crowdsourced urban mobility and fleet-occupancy tracking progressive web application (PWA) tailored specifically for the Philippine public transport ecosystem (traditional and modern jeepneys, UV Express vans, and minibuses). The platform bridges the visibility gap between commuters, transport cooperatives, and terminal operators by digitizing terminal queue management, offering real-time vehicle capacity visibility (*Maluwag*, *Kalahati*, *Puno*), and enabling crowdsourced passenger reporting.
+
+### Core Value Proposition & Multi-Sided Marketplace Dynamics
+
+1. **Commuters & Students:** Gain visibility into vehicle capacity, queue statuses, and estimated dispatch times before arriving at terminals, reducing wait times and rush-hour congestion.
+2. **Terminal Dispatchers:** Gain digital crowd control tools to optimize loading bay operations and vehicle dispatch speeds.
+3. **Transport Cooperatives (Coops):** Access SaaS tools to monitor route demand, prevent empty runs, and optimize fleet turnover.
+4. **Terminal Managers & Malls:** Reduce terminal footprint congestion and improve foot-traffic safety.
+5. **Local Government Units (LGUs) & Urban Planners:** License aggregated mobility analytics to optimize public transit networks.
+6. **Local Merchants:** Deliver targeted, geofenced offers to commuters during transit wait times.
+
+### Design System & Visual Guidelines
+
+* **Target Interface:** Mobile-First Progressive Web App (PWA) optimized for low-end mobile devices, with responsive desktop viewports for dispatchers and co-op administrators.
+* **Aesthetics:** Modern, minimalist, high-contrast, clean urban mobility design (inspired by Waze, Citymapper, and modern SaaS dashboards).
+* **Color Palette:**
+* **Primary Brand:** Deep Transit Navy (`#1A2530`)
+* **Secondary Brand / Accent:** Electric Commuter Blue (`#0066FF`)
+* **Backgrounds:** Clean Off-White (`#F8F9FA`) and Pure White (`#FFFFFF`)
+* **Text & Contrast:** Charcoal Black (`#1E293B`) and Cool Grey (`#64748B`)
+* **Status System Colors:**
+* **Maluwag (Light Load, 0–40% capacity):** Emerald Green (`#10B981` / background `#D1FAE5`)
+* **Kalahati (Half Full, 41–80% capacity):** Amber Yellow (`#F59E0B` / background `#FEF3C7`)
+* **Puno (Full Capacity, 81–100% capacity):** Crimson Red (`#EF4444` / background `#FEE2E2`)
+
+
+
+
+* **Typography:** System Sans-Serif (`Inter` or `-apple-system`), clean hierarchy, large tap targets (minimum $48 \times 48\text{ px}$) for high usability while on the move.
+
+---
+
+## 2. Relational Database Schema & Data Architecture
+
+Create an optimized backend database schema with structural integrity, indexing, foreign key constraints, and relational mappings across eight primary data models:
+
+```
+┌──────────────────┐       ┌──────────────────┐       ┌──────────────────┐
+│       User       │       │  Transport_Coop  │       │     Terminal     │
+├──────────────────┤       ├──────────────────┤       ├──────────────────┤
+│ - user_id (PK)   │   ┌──>│ - coop_id (PK)   │   ┌──>│ - terminal_id(PK)│
+│ - full_name      │   │   │ - name           │   │   │ - name           │
+│ - role           │   │   │ - subscription   │   │   │ - geo_latlong    │
+│ - coop_id (FK)   ├───┘   └──────────────────┘   │   │ - property_owner │
+│ - trust_score    │                              │   └──────────────────┘
+└──────────────────┘                              │             │
+                                                  │             │
+┌──────────────────┐       ┌──────────────────┐   │   ┌─────────▼────────┐
+│     Vehicle      │       │   Queue_Entry    │   │   │      Route       │
+├──────────────────┤       ├──────────────────┤   │   ├──────────────────┤
+│ - vehicle_id (PK)│       │ - queue_id (PK)  │   │   │ - route_id (PK)  │
+│ - plate_number   │   ┌──>│ - terminal_id(FK)├───┼──>│ - terminal_id(FK)│
+│ - vehicle_type   │   │   │ - route_id (FK)  │   │   │ - route_name     │
+│ - coop_id (FK)   ├───┤   │ - vehicle_id (FK)│   │   │ - vehicle_type   │
+└──────────────────┘   │   │ - status         │   │   └──────────────────┘
+                       │   └──────────────────┘   │
+┌──────────────────┐   │                          │   ┌──────────────────┐
+│ Occupancy_Report │   │                          │   │   Ad_Campaign    │
+├──────────────────┤   │                          │   ├──────────────────┤
+│ - report_id (PK) │   │                          │   │ - campaign_id(PK)│
+│ - vehicle_id (FK)├───┘                          └───┤ - terminal_id(FK)│
+│ - route_id (FK)  │                                  │ - merchant_name  │
+│ - occupancy      │                                  │ - geofence_radius│
+└──────────────────┘                                  └──────────────────┘
+
+```
+
+### Detailed Field Specifications
+
+```sql
+-- Core User Model
+User {
+  user_id: String [PrimaryKey, Unique, Auto-Generated],
+  email: String [Unique, Nullable],
+  phone_number: String [Unique, Required],
+  full_name: String [Required],
+  role: Enum ["Commuter", "Dispatcher", "Coop_Admin", "LGU_Analyst", "System_Admin"] [Default: "Commuter"],
+  coop_id: String [ForeignKey -> Transport_Coop.coop_id, Nullable],
+  assigned_terminal_id: String [ForeignKey -> Terminal.terminal_id, Nullable],
+  trust_score: Float [Default: 1.0, Range: 0.0 to 5.0],
+  created_at: Timestamp [Default: Current_Time],
+  updated_at: Timestamp
+}
+
+-- Transport Cooperative Model (B2B SaaS Subscriber)
+Transport_Coop {
+  coop_id: String [PrimaryKey, Unique],
+  name: String [Required],
+  registration_number: String [Unique],
+  contact_person: String,
+  billing_email: String,
+  subscription_status: Enum ["Trial", "Active", "Past_Due", "Cancelled"] [Default: "Trial"],
+  subscription_tier: Enum ["Basic_Route", "Pro_Fleet", "Enterprise_Terminal"] [Default: "Basic_Route"],
+  created_at: Timestamp
+}
+
+-- Terminal Location Model
+Terminal {
+  terminal_id: String [PrimaryKey, Unique],
+  name: String [Required], -- e.g., "SM North EDSA PUV Terminal"
+  city: String [Required], -- e.g., "Quezon City"
+  geo_latitude: Float [Required],
+  geo_longitude: Float [Required],
+  property_owner_type: Enum ["Mall_Operator", "Municipal_LGU", "Private_Coop"],
+  total_loading_bays: Integer [Default: 5],
+  created_at: Timestamp
+}
+
+-- Transport Route Model
+Route {
+  route_id: String [PrimaryKey, Unique],
+  terminal_id: String [ForeignKey -> Terminal.terminal_id, Required],
+  route_name: String [Required], -- e.g., "Cubao - Antipolo via Marcos Highway"
+  origin_name: String [Required],
+  destination_name: String [Required],
+  vehicle_type: Enum ["Traditional_Jeepney", "Modern_Jeepney", "UV_Express", "Minibus"] [Required],
+  base_fare: Decimal [Required],
+  estimated_transit_minutes: Integer,
+  created_at: Timestamp
+}
+
+-- Vehicle Asset Model
+Vehicle {
+  vehicle_id: String [PrimaryKey, Unique],
+  plate_number: String [Unique, Required], -- e.g., "NVK-1234"
+  body_number: String [Required], -- e.g., "UV-042"
+  coop_id: String [ForeignKey -> Transport_Coop.coop_id, Required],
+  vehicle_type: Enum ["Traditional_Jeepney", "Modern_Jeepney", "UV_Express", "Minibus"] [Required],
+  max_passenger_capacity: Integer [Required], -- e.g., 18
+  created_at: Timestamp
+}
+
+-- Live Queue Entry Model (State Machine)
+Queue_Entry {
+  queue_id: String [PrimaryKey, Unique],
+  terminal_id: String [ForeignKey -> Terminal.terminal_id, Required],
+  route_id: String [ForeignKey -> Route.route_id, Required],
+  vehicle_id: String [ForeignKey -> Vehicle.vehicle_id, Required],
+  bay_number: Integer [Required],
+  position_in_queue: Integer [Required],
+  dispatch_status: Enum ["Waiting_In_Holding", "Active_Boarding", "Next_In_Line", "Departed", "Cancelled"] [Default: "Waiting_In_Holding"],
+  current_occupancy_status: Enum ["Maluwag", "Kalahati", "Puno"] [Default: "Maluwag"],
+  current_passenger_count: Integer [Default: 0],
+  estimated_dispatch_time: Timestamp,
+  joined_queue_at: Timestamp [Default: Current_Time],
+  departed_at: Timestamp [Nullable]
+}
+
+-- Crowdsourced & Dispatcher Occupancy Report Model
+Occupancy_Report {
+  report_id: String [PrimaryKey, Unique],
+  queue_id: String [ForeignKey -> Queue_Entry.queue_id, Required],
+  vehicle_id: String [ForeignKey -> Vehicle.vehicle_id, Required],
+  reporter_id: String [ForeignKey -> User.user_id, Required],
+  reporter_type: Enum ["Dispatcher_Verified", "Passenger_Crowdsourced", "SMS_Shortcode"] [Required],
+  reported_occupancy: Enum ["Maluwag", "Kalahati", "Puno"] [Required],
+  reporter_latlong: String [Nullable],
+  is_valid: Boolean [Default: True],
+  timestamp: Timestamp [Default: Current_Time]
+}
+
+-- Hyperlocal Ad Campaign Model
+Ad_Campaign {
+  campaign_id: String [PrimaryKey, Unique],
+  merchant_name: String [Required],
+  terminal_id: String [ForeignKey -> Terminal.terminal_id, Required],
+  headline: String [Required], -- e.g., "15-minute wait at Bay 3?"
+  body_text: String [Required], -- e.g., "Grab a iced coffee at Highland Brew 20 steps away."
+  call_to_action_url: String,
+  banner_image_url: String,
+  geofence_radius_meters: Integer [Default: 300],
+  start_date: Timestamp,
+  end_date: Timestamp,
+  is_active: Boolean [Default: True]
+}
+
+```
+
+---
+
+## 3. UI/UX Architecture & Page-by-Page Specifications
+
+### A. Commuter Public Portal (Mobile-First Dashboard)
+
+* **Header Bar:**
+* Logo mark (**FullOMeter / PunoMeter**) with a green live status ping indicator.
+* Location Selector Pill: Automatic GPS detection with manual override dropdown (e.g., *"Near Ayala Malls Fairview Terraces Terminal"*).
+* Quick Search Input: *"Where are you commuting to? (e.g., Novaliches, Pasig, Antipolo)"*.
+
+
+* **Filter Segmented Control:**
+* Tabs: `All Routes` | `Jeepney` | `Modern Jeepney` | `UV Express` | `Minibus`.
+
+
+* **Live Route & Queue Cards List:**
+* **Card Top Header:** Route Name + Vehicle Type Badge + Assigned Loading Bay (e.g., *"Bay 4"*).
+* **Occupancy Status Badge (Prominent Right Side):**
+* `Maluwag` (Green badge with 🟢 icon)
+* `Kalahati` (Yellow badge with 🟡 icon)
+* `Puno` (Red badge with 🔴 icon)
+
+
+* **Dynamic Queue Visualizer Bar:** Progress indicator showing filled seats vs capacity (e.g., `[████████░░░░] 12/18 Seats Filled`).
+* **Real-time ETAs:** "Est. Departure: 8–10 mins" | "Next vehicle behind: 2 mins away".
+* **Confidence Score Pill:** Calculated indicator (e.g., *"Verified by Terminal Dispatcher 1 min ago"* or *"Crowdsourced by 4 commuters"*).
+
+
+* **Interactive Route Expansion Drawer:**
+* Tapping a card expands a detailed bottom sheet showing:
+* Map snippet of terminal loading bay location.
+* Base fare pricing breakdown.
+* **"Report Capacity" Floating Action Button (FAB):** Opens 1-tap modal allowing commuters to contribute status reports (*Maluwag / Kalahati / Puno*).
+
+
+
+
+* **Hyperlocal Merchant Promotion Card (Geofenced Anchor):**
+* Displayed directly below active queue cards when a commuter is within terminal geofence bounds.
+* Clean UI card showing offer banner, merchant distance, and promo copy.
+
+
+
+```
+┌────────────────────────────────────────────────────────┐
+│ 🟢 FullOMeter                📍 SM North Terminal  ▼  │
+├────────────────────────────────────────────────────────┤
+│ [ 🔍 Where are you commuting to?                     ] │
+├────────────────────────────────────────────────────────┤
+│  [All]    [Jeepney]    [ Modern ]    [UV Express]      │
+├────────────────────────────────────────────────────────┤
+│ 🚐 UV EXPRESS — BAY 3                🔴 PUNO          │
+│ Route: Cubao - SM Fairview                             │
+│ Progress: [████████████] 18/18 Seats Filled            │
+│ Est. Dispatch: Departing Now (0 mins)                  │
+│ <i>Verified by Dispatcher 30s ago</i>                      │
+├────────────────────────────────────────────────────────┤
+│ 🛺 MODERN JEEP — BAY 1              🟡 KALAHATI       │
+│ Route: Muñoz - City Hall                               │
+│ Progress: [████████░░░░] 14/22 Seats Filled            │
+│ Est. Dispatch: 6-8 mins                                │
+│ <i>Crowdsourced by 5 commuters</i>                          │
+│ [ ➕ Report Current Capacity ]                         │
+├────────────────────────────────────────────────────────┤
+│ 🎁 <b>Highland Coffee (20m away)</b>                        │
+│ <i>Waiting for Bay 1? Show this screen for 10% off!</i>      │
+└────────────────────────────────────────────────────────┘
+
+```
+
+### B. Dispatcher Console View (Tablet & Mobile Optimized Interface)
+
+* **Top Header:** Terminal Title, Active Bay Selector, Quick Emergency Queue Pause Toggle, Current Active Dispatcher Profile badge.
+* **Queue Column Management Board (Kanban-Style Layout):**
+* **Column 1: Boarding Now (Active Bay)**
+* Displays vehicle currently at the head of the loading line.
+* **Large Touch Controls (Single Tap Action):**
+* `Set Maluwag` | `Set Kalahati` | `Set Puno`.
+* Incremental counter buttons (`+1 Passenger`, `-1 Passenger`).
+* **Primary CTA:** `DISPATCH VEHICLE (DEPARTED)` (Triggers vehicle removal and advances next vehicle).
+
+
+
+
+* **Column 2: Next in Line**
+* Card showing plate number, driver name, and body number.
+* Button: `Call to Bay`.
+
+
+* **Column 3: Holding Queue**
+* Chronological queue list of arriving vehicles waiting to enter loading bays.
+
+
+
+
+* **SMS Shortcode Telemetry Feed Widget:**
+* Side panel showing incoming SMS queue inputs from drivers or offline field workers (e.g., `"PUNO UV-042 sent to 22565"`). Automatically highlights successfully parsed inputs.
+
+
+
+### C. Transport Cooperative SaaS Admin Portal (Desktop Layout)
+
+* **Sidebar Navigation:** `Overview Dashboard` | `Live Fleet Map` | `Dispatch Logs` | `Coop Analytics` | `Vehicle Registry` | `Billing & SaaS Subscription`.
+* **Top Executive Metric Cards:**
+* **Active Fleet Count:** Vehicles currently on route vs holding.
+* **Avg Terminal Turnover Time:** Target vs actual dispatch duration (e.g., `11.4 mins`).
+* **Daily Passenger Throughput:** Total commuters dispatched across terminal lanes.
+* **Fleet Efficiency Score:** Percentage of departures at full capacity (`92.4%`).
+
+
+* **Analytical Visualizations:**
+* Line Chart: Passenger demand vs vehicle supply curves per hour of the day.
+* Bar Chart: Average wait times per terminal bay.
+* Data Table: Driver turnover metrics, delay frequencies, and license compliance logs with export actions (`Export CSV`, `Generate PDF Report`).
+
+
+
+### D. City Mobility & LGU Data Analytics Portal (B2B Government Interface)
+
+* **Citywide Spatial Heatmap View:**
+* Map interface showing real-time terminal congestion levels, commuter accumulation bottlenecks, and unserved route spikes across the municipal transport network.
+
+
+* **Transit Demand Analytics:**
+* Aggregated trend lines highlighting peak commuter rush hours across terminal hubs.
+* Origin-Destination flow matrices for municipal urban transit planning.
+
+
+* **Anonymized Data Export Engine:**
+* Configurable reporting tool allowing LGUs to export anonymized transit metrics for policy and infrastructure planning.
+
+
+
+---
+
+## 4. Key User Roles, Access Control & Workflows
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        USER ROLE & PERMISSIONS                         │
+├───────────────────┬────────────────────────────────────────────────────┤
+│ Role              │ Key Capabilities & Access Level                    │
+├───────────────────┼────────────────────────────────────────────────────┤
+│ Commuter          │ • Read live route occupancy & wait times           │
+│                   │ • Submit 1-tap crowdsourced occupancy reports       │
+│                   │ • View geofenced merchant promotions               │
+├───────────────────┼────────────────────────────────────────────────────┤
+│ Dispatcher        │ • Override/verify crowdsourced occupancy data      │
+│                   │ • Manage vehicle queue positioning & departures    │
+│                   │ • Control active loading bay status                │
+├───────────────────┼────────────────────────────────────────────────────┤
+│ Transport Coop    │ • Access SaaS metrics (fleet turnover, peak times)  │
+│                   │ • Manage vehicle lists & assigned drivers           │
+│                   │ • Pay monthly B2B platform subscription            │
+├───────────────────┼────────────────────────────────────────────────────┤
+│ System Admin      │ • Configure ad campaigns and geofence parameters    │
+│                   │ • Manage enterprise data licensing and exports     │
+│                   │ • System-wide user and permissions administration  │
+└───────────────────┴────────────────────────────────────────────────────┘
+
+```
+
+### Business Logic Workflows
+
+#### Workflow 1: Commuter Real-Time Data Retrieval & Crowdsourcing Submission
+
+```
+[Commuter Opens App] ──> [Fetch Device GPS] ──> [Query Nearest Terminal]
+                                                           │
+                                                           ▼
+[Display Queue Cards] <── [Apply Weighted Algorithm] <── [Fetch Queue_Entry Data]
+         │
+         ├──> (Commuter taps "Report Capacity")
+         │
+         ▼
+[Check User Geofence (<200m)] ──> Valid? ──> [Save Occupancy_Report]
+                                                    │
+                                                    ▼
+                                    [Trigger Real-Time DB Update]
+                                                    │
+                                                    ▼
+                                    [Refresh UI for All Commuters]
+
+```
+
+1. **Trigger:** Commuter opens the app.
+2. **Execution:** The client captures GPS coordinates, finds the nearest `Terminal_ID`, and fetches active `Queue_Entry` records.
+3. **Weighted State Calculation:** The app calculates displayed occupancy using a weighted data integrity formula:
+
+$$\text{Final Status Score} = (W_d \times S_d) + (W_c \times S_c)$$
+
+
+
+*Where:*
+* $W_d = 0.70$ (Dispatcher report weight)
+* $S_d = \text{Dispatcher status value}$
+* $W_c = 0.30$ (Weighted crowdsourced passenger consensus)
+* $S_c = \text{Crowdsourced consensus value}$
+
+
+4. **User Action:** Commuter submits a status update (`Kalahati`).
+5. **Validation:** System checks user geofence ($<200\text{m}$ from terminal) and rate limits. If valid, it writes an `Occupancy_Report` record and broadcasts the updated state via real-time websockets.
+
+#### Workflow 2: Dispatcher Queue Management & Vehicle Departure
+
+```
+[Dispatcher Taps "Dispatch"] ──> [Update Queue_Entry: Status="Departed"]
+                                            │
+                                            ▼
+                               [Log Departed Timestamp]
+                                            │
+                                            ▼
+                               [Shift Next Vehicle to "Active_Boarding"]
+                                            │
+                                            ▼
+                               [Recalculate ETAs & Push Websocket Event]
+                                            │
+                                            ▼
+                               [Update Commuter & SaaS Views Real-Time]
+
+```
+
+1. **Trigger:** Dispatcher taps `DISPATCH VEHICLE (DEPARTED)` on the console.
+2. **Execution:** System updates `Queue_Entry.dispatch_status` from `Active_Boarding` to `Departed` and sets `departed_at` timestamp.
+3. **Queue Progression:** The vehicle in position `Next_In_Line` automatically transitions to `Active_Boarding` in bay `1`.
+4. **Real-time Event:** System calculates fleet turnover rate and pushes the updated queue state to connected commuter apps.
+
+#### Workflow 3: Hyperlocal Geofenced Ad Trigger Engine
+
+1. **Trigger:** Commuter opens or views a route card at a specific terminal.
+2. **Execution:** System evaluates active `Ad_Campaign` records linked to `Terminal_ID`.
+3. **Condition Check:** If current `Queue_Entry` delay $> 10 \text{ minutes}$ AND commuter is within `geofence_radius_meters`, inject the corresponding promo card into the commuter's view.
+
+---
+
+## 5. Monetization & Business Architecture
+
+FullOMeter implements a multi-sided revenue engine that monetizes transit intent and operations:
+
+```
+                                   ┌──> B2B Fleet Subscriptions (SaaS)
+                                    │    (Monthly fee per vehicle/terminal lane)
+                                    │
+FullOMeter Revenue Ecosystem ───────┼──> Hyperlocal Geofenced Ads
+                                    │    (Targeted merchant promos near terminals)
+                                    │
+                                    └──> Mobility Analytics Licensing
+                                         (Anonymized transit flow reports for LGUs)
+
+```
+
+1. **B2B Transport Cooperative SaaS Subscriptions:**
+* **Mechanism:** Monthly SaaS fee charged per active vehicle or terminal lane registered by co-ops.
+* **Value Delivered:** Operational fleet visibility, reduced idle fuel consumption, standardized dispatch workflows, and compliance analytics.
+
+
+2. **Hyperlocal Geofenced Advertising Network:**
+* **Mechanism:** Local merchants pay a monthly fee or cost-per-click (CPC) rate to display targeted promotional cards to waiting commuters.
+* **Value Delivered:** High-intent foot traffic capture for merchants during transit wait times.
+
+
+3. **B2B/Government Mobility Data Licensing:**
+* **Mechanism:** Annual data licensing model providing access to anonymized commuter flow datasets and transit heatmaps.
+* **Value Delivered:** Data-driven decisions for urban transport planning, traffic management, and commercial site selection.
+
+
+
+---
+
+## 6. Technical Edge Case Handling, Validation Rules & Security
+
+### Low-Connectivity SMS Fallback Integration
+
+* In environments with weak 3G/4G coverage, the platform integrates an SMS gateway (e.g., Twilio or Semaphore API).
+* Dispatchers or drivers can send structured text messages (e.g., `PUNO NVK1234`) to an SMS shortcode.
+* The system parses incoming SMS webhooks, validates the sender phone number against registered `User` profiles, and updates vehicle occupancy status automatically.
+
+### Crowdsource Integrity & Anti-Spam Safeguards
+
+* **GPS Geofence Verification:** Crowdsourced status reports are rejected if the user's mobile device GPS location is further than $200\text{ meters}$ from the target terminal coordinates.
+* **Rate Limiting:** Users are restricted to one occupancy submission per 5 minutes per route.
+* **Trust Score Adjustments:** Commuters earn trust score increments (+0.1) when their reports match dispatcher-verified updates, and lose points (-0.5) for fraudulent entries. Users with a trust score below $1.0$ have their reporting privileges auto-suspended.
+
+### Data Security & Privacy Controls
+
+* Strict Role-Based Access Control (RBAC) enforced across all API endpoints.
+* Commuter location data processed anonymously; device coordinates are used exclusively for geofence validation and are not stored in raw form with user identities.
+* End-to-end HTTPS/TLS encryption for all data transport, with AES-256 encryption at rest for database stores.
+
+---
+
+## 7. Step-by-Step AI App Builder Execution Instructions
+
+When parsing this prompt to construct the **FullOMeter (PunoMeter)** app, execute the build in the following step-by-step sequence:
+
+1. **Database Setup:** Initialize the schema using the data models defined in Section 2. Set up all foreign keys, indexes, and enumeration sets.
+2. **Core Layout & Design Tokens:** Configure the color palette, responsive typography, and design elements outlined in Section 1.
+3. **Commuter Interface Build:** Create the mobile-first dashboard (Section 3A) with real-time route feeds, capacity progress bars, status indicators, and crowdsourcing modal drawers.
+4. **Dispatcher Console Build:** Construct the tablet-optimized queue board (Section 3B) with high-contrast, single-tap controls for managing vehicle states.
+5. **Co-op Admin & LGU Portals:** Build the desktop management layout (Section 3C & 3D) containing analytics charts, vehicle registries, and export capabilities.
+6. **Workflows & Business Logic:** Implement the workflows described in Section 4, including real-time websocket updates, user verification logic, and automated queue shifts.
+7. **Ad Engine & Edge Handlers:** Configure geofenced ad injection rules and rate-limiting safeguards detailed in Sections 5 and 6.

@@ -1,0 +1,184 @@
+import { VehicleType } from '../types';
+
+export interface LatLngPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface StopEtaResult {
+  distanceMeters: number;
+  roadDistanceKm: number;
+  distanceLabel: string;
+  etaMinutes: number;
+  baselineEtaMinutes: number;
+  trafficDelayMinutes: number;
+  trafficStatusLabel: 'Slower than usual' | 'Normal';
+  isAtStop: boolean;
+  durationLabel: string;
+  arrivalTimeLabel: string;
+  expectedArrivalLabel: string;
+}
+
+export interface CorridorLocationPreset {
+  id: string;
+  label: string;
+  shortLabel: string;
+  lat: number;
+  lng: number;
+}
+
+export const CORRIDOR_LOCATION_PRESETS: CorridorLocationPreset[] = [
+  {
+    id: 'bpi-bauan',
+    label: 'In front of BPI Bauan (2-296 J.P. Rizal St)',
+    shortLabel: 'BPI Bauan',
+    lat: 13.7913875,
+    lng: 121.0072969,
+  },
+  {
+    id: 'bauan-plaza',
+    label: 'In front of Bauan Plaza / Bauan Church',
+    shortLabel: 'Bauan Plaza',
+    lat: 13.7912,
+    lng: 121.0084,
+  },
+  {
+    id: 'waltermart-san-pascual',
+    label: 'WalterMart San Pascual (Q2QC+833)',
+    shortLabel: 'WalterMart SP',
+    lat: 13.7882625,
+    lng: 121.0201719,
+  },
+  {
+    id: 'caltex-san-pascual',
+    label: 'Caltex San Pascual (Q2JJ+W7W)',
+    shortLabel: 'Caltex SP',
+    lat: 13.7823625,
+    lng: 121.0307031,
+  },
+  {
+    id: 'diversion-road',
+    label: 'Diversion Road (Q3C2+7GR Batangas City)',
+    shortLabel: 'Diversion Road',
+    lat: 13.7707375,
+    lng: 121.0512656,
+  },
+  {
+    id: 'jollibee-batangas',
+    label: 'Jollibee Batangas (Q345+G5X Batangas City)',
+    shortLabel: 'Jollibee Batangas',
+    lat: 13.7563625,
+    lng: 121.0579844,
+  },
+  {
+    id: 'waltermart-batangas',
+    label: 'WalterMart Batangas (Q374+HHJ)',
+    shortLabel: 'WalterMart Batangas',
+    lat: 13.7639625,
+    lng: 121.0563906,
+  },
+  {
+    id: 'grand-terminal',
+    label: 'Batangas Grand Central Terminal',
+    shortLabel: 'Grand Terminal',
+    lat: 13.7912,
+    lng: 121.0617,
+  },
+];
+
+export function calculateHaversineDistanceMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const R = 6371e3; // metres
+  const phi1 = (lat1 * Math.PI) / 180;
+  const phi2 = (lat2 * Math.PI) / 180;
+  const deltaPhi = ((lat2 - lat1) * Math.PI) / 180;
+  const deltaLambda = ((lon2 - lon1) * Math.PI) / 180;
+
+  const a =
+    Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+    Math.cos(phi1) * Math.cos(phi2) * Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+  return Math.round(R * c);
+}
+
+export function getAverageCorridorSpeedKmh(vehicleType?: VehicleType): number {
+  if (vehicleType === 'Provincial_Bus') return 28;
+  if (vehicleType === 'Modern_Jeepney') return 24;
+  return 20; // Traditional Jeepney average urban corridor speed
+}
+
+export function formatDurationCompact(minutes: number): string {
+  if (minutes <= 0) return '<1m';
+  if (minutes < 60) return `~${minutes}m`;
+  const hrs = Math.floor(minutes / 60);
+  const rem = minutes % 60;
+  return rem === 0 ? `~${hrs}h` : `~${hrs}h ${rem}m`;
+}
+
+export function calculateStopEta(
+  userLatLong: LatLngPoint,
+  stopPoint: LatLngPoint,
+  vehicleType?: VehicleType,
+  nowMs?: number,
+  trafficMultiplier = 1.0
+): StopEtaResult {
+  const distanceMeters = calculateHaversineDistanceMeters(
+    userLatLong.lat,
+    userLatLong.lng,
+    stopPoint.lat,
+    stopPoint.lng
+  );
+
+  // Road distance along Palico–Balayan–Batangas Rd (~1.22x straight-line geodesic)
+  const roadDistanceKm = (distanceMeters / 1000) * 1.22;
+  const isAtStop = distanceMeters < 120;
+
+  const speedKmh = getAverageCorridorSpeedKmh(vehicleType);
+  const baselineEtaMinutes = isAtStop
+    ? 0
+    : Math.max(1, Math.round((roadDistanceKm / speedKmh) * 60));
+
+  const safeMult = Math.max(0.95, trafficMultiplier);
+  const etaMinutes = isAtStop
+    ? 0
+    : Math.max(1, Math.round(baselineEtaMinutes * safeMult));
+
+  const trafficDelayMinutes = Math.max(0, etaMinutes - baselineEtaMinutes);
+  const trafficStatusLabel: 'Slower than usual' | 'Normal' =
+    safeMult >= 1.18 || trafficDelayMinutes >= 1 ? 'Slower than usual' : 'Normal';
+
+  const distanceLabel =
+    distanceMeters < 1000
+      ? `${distanceMeters} m`
+      : `${(distanceMeters / 1000).toFixed(1)} km`;
+
+  const durationLabel = formatDurationCompact(etaMinutes);
+  const targetTime = new Date((nowMs ?? Date.now()) + etaMinutes * 60000);
+  const arrivalTimeLabel = targetTime.toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+  const expectedArrivalLabel = isAtStop
+    ? 'At stop (<1 min)'
+    : `${durationLabel} (${arrivalTimeLabel})`;
+
+  return {
+    distanceMeters,
+    roadDistanceKm,
+    distanceLabel,
+    etaMinutes,
+    baselineEtaMinutes,
+    trafficDelayMinutes,
+    trafficStatusLabel,
+    isAtStop,
+    durationLabel,
+    arrivalTimeLabel,
+    expectedArrivalLabel,
+  };
+}
