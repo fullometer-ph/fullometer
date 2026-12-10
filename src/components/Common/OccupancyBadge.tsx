@@ -14,70 +14,59 @@ export const OccupancyBadge: React.FC<OccupancyBadgeProps> = ({
   status,
   size = 'md',
   showIcon = true,
-  labelMode = 'maluwag',
   isStale = false,
   className = '',
 }) => {
   const config = isStale
     ? {
-        bg: 'bg-slate-100 opacity-75',
-        border: 'border-slate-300',
-        text: 'text-slate-600',
-        dot: 'bg-slate-400',
-        label: 'NEEDS UPDATE',
-        sublabel: 'Report >20 mins old',
-        emoji: '⚪',
+        bg: 'bg-[#F6FAFB]',
+        border: 'border-[#E3EEF1]',
+        text: 'text-[#3F5F6B]',
+        dot: 'bg-[#3F5F6B]',
+        label: 'Needs update',
       }
     : {
         Maluwag: {
-          bg: 'bg-[#D1FAE5]',
-          border: 'border-[#10B981]/40',
-          text: 'text-[#065F46]',
-          dot: 'bg-[#10B981]',
-          label: labelMode === 'luwag' ? 'LUWAG' : 'MALUWAG',
-          sublabel: 'Plenty of seats',
-          emoji: '🟢',
+          bg: 'bg-[#EAFBF0]',
+          border: 'border-[#BBF7D0]',
+          text: 'text-[#166534]',
+          dot: 'bg-[#16A34A]',
+          label: 'Maluwag',
         },
         Kalahati: {
-          bg: 'bg-[#FEF3C7]',
-          border: 'border-[#F59E0B]/40',
+          bg: 'bg-[#FEF7E6]',
+          border: 'border-[#FDE68A]',
           text: 'text-[#92400E]',
-          dot: 'bg-[#F59E0B]',
-          label: 'KALAHATI',
-          sublabel: 'Half-full · moderate seats',
-          emoji: '🟡',
+          dot: 'bg-[#F5B53D]',
+          label: 'Kalahati',
         },
         Puno: {
-          bg: 'bg-[#FEE2E2]',
-          border: 'border-[#EF4444]/40',
+          bg: 'bg-[#FDECEC]',
+          border: 'border-[#FECACA]',
           text: 'text-[#991B1B]',
-          dot: 'bg-[#EF4444]',
-          label: 'PUNO',
-          sublabel: 'Full',
-          emoji: '🔴',
+          dot: 'bg-[#E5533D]',
+          label: 'Puno',
         },
       }[status] || {
-        bg: 'bg-gray-100',
-        border: 'border-gray-300',
-        text: 'text-gray-700',
-        dot: 'bg-gray-400',
+        bg: 'bg-[#F6FAFB]',
+        border: 'border-[#E3EEF1]',
+        text: 'text-[#3F5F6B]',
+        dot: 'bg-[#3F5F6B]',
         label: status,
-        sublabel: '',
-        emoji: '⚪',
       };
 
   const sizeClasses = {
-    sm: 'text-[11px] px-2.5 py-0.5 font-extrabold tracking-wide',
-    md: 'text-xs px-2.5 py-1 font-extrabold tracking-wide',
-    lg: 'text-xs sm:text-sm px-3 py-1.5 font-black tracking-wide',
+    sm: 'text-[12px] px-2.5 py-0.5 font-semibold',
+    md: 'text-[13px] px-2.5 py-1 font-semibold',
+    lg: 'text-[14px] px-3 py-1 font-semibold',
   }[size];
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border shadow-xs transition-all whitespace-nowrap ${config.bg} ${config.border} ${config.text} ${sizeClasses} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border whitespace-nowrap ${config.bg} ${config.border} ${config.text} ${sizeClasses} ${className}`}
     >
       {showIcon && (
-        <span className={`inline-flex rounded-full h-2 w-2 shrink-0 ${config.dot}`} />
+        <span className={`inline-flex rounded-full h-2 w-2 shrink-0 ${config.dot}`} aria-hidden="true" />
       )}
       <span>{config.label}</span>
     </span>

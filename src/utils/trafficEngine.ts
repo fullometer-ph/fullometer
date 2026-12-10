@@ -33,41 +33,40 @@ export const TRAFFIC_LEVEL_META: Record<
   }
 > = {
   smooth: {
-    label: 'Smooth',
+    label: 'Normal',
     puvParity: 'Maluwag',
-    colorHex: '#10B981',
-    badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300',
-    dotClass: 'bg-emerald-500',
-    textClass: 'text-emerald-700',
+    colorHex: '#16A34A',
+    badgeClass: 'bg-[#EAFBF0] text-[#166534] border-[#BBF7D0]',
+    dotClass: 'bg-[#16A34A]',
+    textClass: 'text-[#166534]',
   },
   slow: {
     label: 'Slow',
     puvParity: 'Kalahati',
-    colorHex: '#F59E0B',
-    badgeClass: 'bg-amber-100 text-amber-950 border-amber-300',
-    dotClass: 'bg-amber-500',
-    textClass: 'text-amber-700',
+    colorHex: '#F5B53D',
+    badgeClass: 'bg-[#FEF7E6] text-[#92400E] border-[#FDE68A]',
+    dotClass: 'bg-[#F5B53D]',
+    textClass: 'text-[#92400E]',
   },
   heavy: {
     label: 'Heavy',
     puvParity: 'Puno',
-    colorHex: '#EF4444',
-    badgeClass: 'bg-red-100 text-red-900 border-red-300',
-    dotClass: 'bg-red-500',
-    textClass: 'text-red-700',
+    colorHex: '#E5533D',
+    badgeClass: 'bg-[#FDECEC] text-[#991B1B] border-[#FECACA]',
+    dotClass: 'bg-[#E5533D]',
+    textClass: 'text-[#991B1B]',
   },
   standstill: {
-    label: 'Standstill',
-    puvParity: 'Gridlock',
-    colorHex: '#991B1B',
-    badgeClass: 'bg-rose-900 text-rose-100 border-rose-700',
-    dotClass: 'bg-rose-700',
-    textClass: 'text-rose-800',
+    label: 'Heavy',
+    puvParity: 'Puno',
+    colorHex: '#E5533D',
+    badgeClass: 'bg-[#FDECEC] text-[#991B1B] border-[#FECACA]',
+    dotClass: 'bg-[#E5533D]',
+    textClass: 'text-[#991B1B]',
   },
 };
 
 export function scoreToTrafficLevel(score: number): TrafficCongestionLevel {
-  if (score >= 82) return 'standstill';
   if (score >= 60) return 'heavy';
   if (score >= 34) return 'slow';
   return 'smooth';
@@ -304,15 +303,8 @@ export function computeHotspotsLive(params: {
 
     const level = scoreToTrafficLevel(score);
     const hourlyProfile = buildHourlyProfileForHotspot(h, snapshots, score, currentHour);
-
-    // Best time to leave calculation from lowest daytime window
-    const quietHours = hourlyProfile.filter((pt) => pt.hour >= 6 && pt.hour <= 20 && pt.score < 48);
-    const bestTimeToLeave =
-      quietHours.length > 0
-        ? `Best window: ${formatHourShort(quietHours[0].hour)}–${formatHourShort(
-            Math.min(21, quietHours[Math.min(quietHours.length - 1, 2)].hour + 1)
-          )} (low delay)`
-        : 'Leave before 6:30 AM or 9:30–11:30 AM to bypass peak rush';
+    const windowAdvice = deriveCorridorWindowAdvice(hourlyProfile);
+    const bestTimeToLeave = `Best window: ${windowAdvice.idealWindowText} (low delay)`;
 
     return {
       ...h,
@@ -401,6 +393,7 @@ export interface TrafficAdjustedEtaResult {
   baselineMinutes: number;
   delayMinutes: number;
   statusLabel: 'Slower than usual' | 'Normal';
+  delaySeverity: 'none' | 'slight' | 'heavy';
   multiplier: number;
 }
 
@@ -415,7 +408,8 @@ export function computeTrafficAdjustedEta(params: {
       adjustedMinutes: 0,
       baselineMinutes: 0,
       delayMinutes: 0,
-      statusLabel: trafficMultiplier >= 1.25 ? 'Slower than usual' : 'Normal',
+      statusLabel: 'Normal',
+      delaySeverity: 'none',
       multiplier: trafficMultiplier,
     };
   }
@@ -424,43 +418,123 @@ export function computeTrafficAdjustedEta(params: {
   const adjustedMinutes = Math.max(1, Math.round(baseMinutes * trafficMultiplier));
   const delayMinutes = Math.max(0, adjustedMinutes - baselineMinutes);
   const statusLabel: 'Slower than usual' | 'Normal' =
-    trafficMultiplier >= 1.18 || delayMinutes >= 1 ? 'Slower than usual' : 'Normal';
+    delayMinutes >= 3 ? 'Slower than usual' : 'Normal';
+  const delaySeverity: 'none' | 'slight' | 'heavy' =
+    delayMinutes >= 6 ? 'heavy' : delayMinutes >= 3 ? 'slight' : 'none';
 
   return {
     adjustedMinutes,
     baselineMinutes,
     delayMinutes,
     statusLabel,
+    delaySeverity,
     multiplier: trafficMultiplier,
   };
+}
+
+function formatHourAmPm(hour: number): string {
+  const h = ((hour % 24) + 24) % 24;
+  if (h === 0) return '12 AM';
+  if (h === 12) return '12 PM';
+  return h < 12 ? `${h} AM` : `${h - 12} PM`;
+}
+
+function groupContiguousHours(hours: number[]): Array<{ start: number; end: number }> {
+  if (hours.length === 0) return [];
+  const sorted = [...hours].sort((a, b) => a - b);
+  const ranges: Array<{ start: number; end: number }> = [];
+  let start = sorted[0];
+  let prev = sorted[0];
+  for (let i = 1; i < sorted.length; i += 1) {
+    if (sorted[i] === prev + 1) {
+      prev = sorted[i];
+    } else {
+      ranges.push({ start, end: prev + 1 });
+      start = sorted[i];
+      prev = sorted[i];
+    }
+  }
+  ranges.push({ start, end: prev + 1 });
+  return ranges;
+}
+
+export function deriveCorridorWindowAdvice(hourlyProfile: TrafficHourlyPoint[]): {
+  peakWindowText: string;
+  idealWindowText: string;
+} {
+  const daytime = hourlyProfile.filter((pt) => pt.hour >= 5 && pt.hour <= 21);
+  if (daytime.length === 0) {
+    return {
+      peakWindowText: '7–9 AM & 5–7 PM',
+      idealWindowText: '10 AM–3 PM or after 8 PM',
+    };
+  }
+
+  // Peak windows: contiguous ranges with score >= 60 (or >= 58 fallback)
+  let peakHours = daytime.filter((pt) => pt.score >= 60).map((pt) => pt.hour);
+  if (peakHours.length === 0) {
+    const sortedDesc = [...daytime].sort((a, b) => b.score - a.score);
+    peakHours = sortedDesc.slice(0, 3).map((pt) => pt.hour);
+  }
+  const peakRanges = groupContiguousHours(peakHours)
+    .slice(0, 2)
+    .map((r) => `${formatHourAmPm(r.start)}–${formatHourAmPm(r.end)}`);
+  const peakWindowText = peakRanges.join(' / ');
+
+  // Ideal boarding windows: contiguous ranges with score < 50 (calmest hours)
+  let quietHours = daytime.filter((pt) => pt.hour >= 6 && pt.score < 50).map((pt) => pt.hour);
+  if (quietHours.length === 0) {
+    const sortedAsc = [...daytime].sort((a, b) => a.score - b.score);
+    quietHours = sortedAsc.slice(0, 3).map((pt) => pt.hour);
+  }
+  const quietRanges = groupContiguousHours(quietHours);
+  // Pick the two longest calm ranges (e.g. midday + evening)
+  const bestRanges = [...quietRanges]
+    .sort((a, b) => b.end - b.start - (a.end - a.start))
+    .slice(0, 2)
+    .sort((a, b) => a.start - b.start)
+    .map((r) => `${formatHourAmPm(r.start)}–${formatHourAmPm(r.end)}`);
+  const idealWindowText = bestRanges.join(' or ');
+
+  return { peakWindowText, idealWindowText };
 }
 
 export function getBestTimeToLeaveSummary(hotspotsLive: TrafficHotspotLive[]): {
   headline: string;
   detail: string;
   worstHotspotName: string;
+  peakWindowText: string;
+  idealWindowText: string;
 } {
   if (hotspotsLive.length === 0) {
     return {
-      headline: 'Best window: Before 6:45 AM or 9:30 AM – 3:30 PM',
-      detail: 'Avoid 7–9 AM & 5–7 PM rushes near San Pascual Palengke and Bolbok Diversion.',
+      headline: 'Best window: 10 AM–3 PM or after 8 PM',
+      detail: 'Peak congestion typically occurs 7–9 AM / 5–7 PM.',
       worstHotspotName: 'San Pascual Palengke / WalterMart',
+      peakWindowText: '7–9 AM / 5–7 PM',
+      idealWindowText: '10 AM–3 PM or after 8 PM',
     };
   }
 
   const worst = hotspotsLive[0];
+  const { peakWindowText, idealWindowText } = deriveCorridorWindowAdvice(worst.hourlyProfile);
+
   if (worst.congestionScore >= 60) {
     return {
-      headline: `Leave outside 7–9 AM / 5–7 PM (save ~${Math.max(6, Math.round(worst.delayMinsPerKm * 4))} mins)`,
-      detail: `${worst.shortName} is ${TRAFFIC_LEVEL_META[worst.level].label.toLowerCase()} (${worst.currentSpeedKph} km/h). Ideal boarding windows: 9:30–11:30 AM or after 7:45 PM.`,
+      headline: `Leave outside ${peakWindowText} (save ~${Math.max(5, Math.round(worst.delayMinsPerKm * 4))} min)`,
+      detail: `${worst.shortName} is ${TRAFFIC_LEVEL_META[worst.level].label.toLowerCase()} (+${worst.delayMinsPerKm.toFixed(1)} min/km). Best window: ${idealWindowText}.`,
       worstHotspotName: worst.shortName,
+      peakWindowText,
+      idealWindowText,
     };
   }
 
   return {
-    headline: 'Good time to ride now · Smooth corridor flow',
-    detail: `Top pinch point (${worst.shortName}) moves at ${worst.currentSpeedKph} km/h. Heavy rush typically builds 7–9 AM & 5–7 PM.`,
+    headline: `Good time to ride · Best window: ${idealWindowText}`,
+    detail: `Top pinch point (${worst.shortName}) moves smoothly. Busy hours: ${peakWindowText}.`,
     worstHotspotName: worst.shortName,
+    peakWindowText,
+    idealWindowText,
   };
 }
 

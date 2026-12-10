@@ -38,25 +38,25 @@ const MainAppContent: React.FC = () => {
   const isPortalRoute = currentPath === '/portal/login';
 
   return (
-    <div className="min-h-screen w-full bg-[#F8F9FA] text-[#1E293B] flex flex-col font-sans selection:bg-[#1597B3] selection:text-white overflow-x-hidden no-scrollbar">
+    <div className="min-h-screen w-full bg-[#F6FAFB] text-[#0B3C4C] flex flex-col font-sans selection:bg-[#0A5A70] selection:text-white overflow-x-hidden no-scrollbar">
       {quotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+        <div className="bg-[#FEF7E6] border-b border-[#FDE68A] text-[#92400E] px-4 py-2.5 text-sm text-center sticky top-0 z-50">
           <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            Google Maps Platform quota reached. Visit the{' '}
             <a
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
+              className="underline font-semibold text-[#0B3C4C]"
             >
               maps developer site
             </a>{' '}
-            for instructions to update your account.
+            to update your project quota.
           </span>
         </div>
       )}
 
-      {/* Top Header */}
+      {/* Slim Sticky Header */}
       <Header />
 
       {/* Network & Weak-Signal Banner */}
@@ -65,7 +65,7 @@ const MainAppContent: React.FC = () => {
       {/* Main View Area */}
       <main
         className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 ${
-          pitchModeEnabled ? 'pb-36 sm:pb-24' : 'pb-24 sm:pb-12'
+          pitchModeEnabled ? 'pb-36 sm:pb-24' : 'pb-20 sm:pb-12'
         } sm:py-6`}
       >
         {isPortalRoute ? (
@@ -84,13 +84,13 @@ const MainAppContent: React.FC = () => {
         )}
       </main>
 
-      {/* Discreet Footer with Operator Portal & Optional Demo/Pitch Switch */}
+      {/* Calm Footer */}
       {!isPortalRoute && (
-        <footer className="border-t border-slate-200 bg-white/90 py-4 px-4 sm:px-6 mb-16 sm:mb-0">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <footer className="border-t border-[#E3EEF1] bg-white py-4 px-4 sm:px-6 mb-14 sm:mb-0">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] text-[#3F5F6B]">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <span className="font-bold text-[#0A5A70]">FullOMeter (PunoMeter)</span>
-              <span className="text-slate-300" aria-hidden="true">
+              <span className="font-semibold text-[#0B3C4C]">FullOMeter (PunoMeter)</span>
+              <span className="text-[#CBDCE1]" aria-hidden="true">
                 ·
               </span>
               <span>Bauan – San Pascual – Batangas City Corridor</span>
@@ -103,13 +103,13 @@ const MainAppContent: React.FC = () => {
                   playChime('click');
                   navigateTo('/portal/login');
                 }}
-                className="inline-flex items-center gap-1.5 font-bold text-[#0A5A70] hover:text-[#1597B3] transition cursor-pointer py-1 px-2 rounded-lg hover:bg-[#EAF6F8]"
+                className="inline-flex items-center gap-1.5 font-semibold text-[#0A5A70] hover:underline transition cursor-pointer py-1.5 px-2 min-h-[44px]"
               >
-                <Shield className="w-3.5 h-3.5" />
+                <Shield className="w-4 h-4" />
                 <span>Operator &amp; LGU Portal</span>
               </button>
 
-              <span className="text-slate-300" aria-hidden="true">
+              <span className="text-[#CBDCE1]" aria-hidden="true">
                 ·
               </span>
 
@@ -121,15 +121,14 @@ const MainAppContent: React.FC = () => {
                   playChime('click');
                   setPitchModeEnabled(!pitchModeEnabled);
                 }}
-                className={`inline-flex items-center gap-1.5 font-semibold py-1 px-2.5 rounded-lg border transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 font-medium py-1.5 px-3 min-h-[44px] rounded-xl border transition cursor-pointer ${
                   pitchModeEnabled
-                    ? 'bg-[#EAF6F8] border-[#1597B3] text-[#0A5A70]'
-                    : 'bg-white border-slate-200 text-slate-500 hover:text-slate-700'
+                    ? 'bg-[#EAF6F8] border-[#0A5A70] text-[#0A5A70]'
+                    : 'bg-white border-[#E3EEF1] text-[#3F5F6B] hover:border-[#0A5A70]'
                 }`}
-                title="Enable stakeholder demo tools and role preview bar"
               >
-                <SlidersHorizontal className="w-3 h-3" />
-                <span>Demo / Pitch Mode: {pitchModeEnabled ? 'ON' : 'OFF'}</span>
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Demo mode: {pitchModeEnabled ? 'ON' : 'OFF'}</span>
               </button>
             </div>
           </div>
@@ -143,7 +142,7 @@ const MainAppContent: React.FC = () => {
       {/* Global Toast Notifications */}
       <ToastContainer />
 
-      {/* Simulation & Geofence Suite Toolbar (Pitch/Testing Mode only) */}
+      {/* Simulation & Geofence Suite Toolbar (Demo Mode only) */}
       {pitchModeEnabled && !isPortalRoute && <SimulateTickerControls />}
     </div>
   );

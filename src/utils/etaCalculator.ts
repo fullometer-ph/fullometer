@@ -13,6 +13,7 @@ export interface StopEtaResult {
   baselineEtaMinutes: number;
   trafficDelayMinutes: number;
   trafficStatusLabel: 'Slower than usual' | 'Normal';
+  delaySeverity: 'none' | 'slight' | 'heavy';
   isAtStop: boolean;
   durationLabel: string;
   arrivalTimeLabel: string;
@@ -148,9 +149,16 @@ export function calculateStopEta(
     ? 0
     : Math.max(1, Math.round(baselineEtaMinutes * safeMult));
 
-  const trafficDelayMinutes = Math.max(0, etaMinutes - baselineEtaMinutes);
+  const trafficDelayMinutes = isAtStop ? 0 : Math.max(0, etaMinutes - baselineEtaMinutes);
   const trafficStatusLabel: 'Slower than usual' | 'Normal' =
-    safeMult >= 1.18 || trafficDelayMinutes >= 1 ? 'Slower than usual' : 'Normal';
+    !isAtStop && trafficDelayMinutes >= 3 ? 'Slower than usual' : 'Normal';
+  const delaySeverity: 'none' | 'slight' | 'heavy' = isAtStop
+    ? 'none'
+    : trafficDelayMinutes >= 6
+    ? 'heavy'
+    : trafficDelayMinutes >= 3
+    ? 'slight'
+    : 'none';
 
   const distanceLabel =
     distanceMeters < 1000
@@ -176,6 +184,7 @@ export function calculateStopEta(
     baselineEtaMinutes,
     trafficDelayMinutes,
     trafficStatusLabel,
+    delaySeverity,
     isAtStop,
     durationLabel,
     arrivalTimeLabel,

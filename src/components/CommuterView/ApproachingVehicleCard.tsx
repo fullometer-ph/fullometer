@@ -2,19 +2,19 @@ import React, { useState, useMemo } from 'react';
 import { Queue_Entry, Route, Vehicle, OccupancyStatus, RouteQueueComposite } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { OccupancyBadge } from '../Common/OccupancyBadge';
-import { LiveDispatchIndicator } from '../Common/LiveDispatchIndicator';
-import { computeTrafficAdjustedEta, formatLastUpdatedAgo } from '../../utils/trafficEngine';
+import { computeTrafficAdjustedEta } from '../../utils/trafficEngine';
 import { DECAY_THRESHOLD_MINUTES, formatRelativeMinutes } from '../../utils/trustConsensus';
+import { getCommuterCopy } from '../../utils/i18n';
 import {
   Clock,
-  Sparkles,
-  Navigation,
-  ShieldCheck,
-  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   Flag,
   CheckCircle2,
   LogOut,
-  ArrowUpRight,
+  Navigation,
+  Sparkles,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface ApproachingVehicleCardProps {
@@ -31,34 +31,10 @@ interface ApproachingVehicleCardProps {
   onOpenExactReport: (routeId: string) => void;
 }
 
-const STATUS_DESCRIPTIONS: Record<
-  OccupancyStatus,
-  { label: string; detail: string; barClass: string; textClass: string }
-> = {
-  Maluwag: {
-    label: 'Luwag',
-    detail: 'Plenty of seats',
-    barClass: 'bg-emerald-500',
-    textClass: 'text-emerald-800',
-  },
-  Kalahati: {
-    label: 'Kalahati',
-    detail: 'Half-full · moderate seats',
-    barClass: 'bg-amber-500',
-    textClass: 'text-amber-900',
-  },
-  Puno: {
-    label: 'Puno',
-    detail: 'Full',
-    barClass: 'bg-rose-500',
-    textClass: 'text-rose-800',
-  },
-};
-
-const VEHICLE_SHORT_LABELS: Record<Route['vehicle_type'], string> = {
-  Modern_Jeepney: 'Modern Jeepney',
-  Traditional_Jeepney: 'Traditional Jeepney',
-  Provincial_Bus: 'Provincial Bus',
+const SEAT_BAR_COLOR: Record<OccupancyStatus, string> = {
+  Maluwag: 'bg-[#16A34A]',
+  Kalahati: 'bg-[#F5B53D]',
+  Puno: 'bg-[#E5533D]',
 };
 
 export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
@@ -69,8 +45,6 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
   currentTimeMs,
   updatedAgoText,
   confidenceInfo,
-  isClosest = false,
-  distanceToUserMeters,
   etaToUserMinutes,
   onOpenExactReport,
 }) => {
@@ -79,15 +53,17 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
     reports,
     flagInaccurateReport,
     trafficEtaMultiplier,
-    trafficUpdatedAtMs,
     activeRide,
     boardVehicle,
     endRide,
+    language,
   } = useApp();
-  const [quickToast, setQuickToast] = useState<{ text: string; isError: boolean; isWarning?: boolean } | null>(null);
+
+  const t = getCommuterCopy(language);
+  const [expanded, setExpanded] = useState(false);
+  const [quickToast, setQuickToast] = useState<{ text: string; isError: boolean } | null>(null);
 
   const isBoarding = queueEntry.dispatch_status === 'Active_Boarding';
-  const isNext = queueEntry.dispatch_status === 'Next_In_Line';
   const isBoarded = activeRide?.queue_id === queueEntry.queue_id;
   const hasOtherActiveRide = Boolean(activeRide && activeRide.queue_id !== queueEntry.queue_id);
 
@@ -109,7 +85,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
     );
     if (queueReports.length === 0) {
       return {
-        text: `No active reports on ${route.route_code || 'this route'} right now — be the first to report`,
+        text: `${t.noActiveReports} · ${t.beFirstToReport}`,
         score: 0.62,
         source: 'estimated' as const,
         updatedAgoText: updatedAgoText || 'No reports yet',
@@ -126,9 +102,7 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
     const ago = formatRelativeMinutes(ageMins);
     const isStaleReport = ageMins >= DECAY_THRESHOLD_MINUTES;
     return {
-      text: isStaleReport
-        ? `Last report ${ago} · Needs update`
-        : `Based on ${queueReports.length} recent commuter report${queueReports.length === 1 ? '' : 's'} · Updated ${ago}`,
+      text: `${queueReports.length} report${queueReports.length === 1 ? '' : 's'}, ${ago}`,
       score: isStaleReport ? 0.45 : 0.78,
       source: 'crowdsourced' as const,
       updatedAgoText: ago,
@@ -143,13 +117,12 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
       isStale: isStaleReport,
       lastReportAgeMinutes: ageMins,
     };
-  }, [confidenceInfo, reports, queueEntry.queue_id, route.route_code, currentTimeMs, updatedAgoText]);
+  }, [confidenceInfo, reports, queueEntry.queue_id, currentTimeMs, updatedAgoText, t]);
 
   const maxCap = vehicle?.max_passenger_capacity || 18;
   const paxCount = queueEntry.current_passenger_count;
   const seatsFree = Math.max(0, maxCap - paxCount);
-  const fillPct = Math.min(100, Math.round((paxCount / maxCap) * 100));
-  const occInfo = STATUS_DESCRIPTIONS[queueEntry.current_occupancy_status];
+  const fillSegments = Math.max(1, Math.min(5, Math.round((paxCount / maxCap) * 5)));
 
   const rawEtaMins = Math.max(
     1,
@@ -159,27 +132,22 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
     baseMinutes: rawEtaMins,
     trafficMultiplier: trafficEtaMultiplier,
   });
-  const etaMins = trafficEta.adjustedMinutes;
-  const trafficUpdatedLabel = formatLastUpdatedAgo(trafficUpdatedAtMs, currentTimeMs);
+  const arrivalMins = etaToUserMinutes ?? trafficEta.adjustedMinutes;
 
   const plateNumber = vehicle?.plate_number || 'DXA-0000';
   const unitCode = vehicle?.body_number?.split('(')[0]?.trim() || route.route_code || 'BW-02';
-  const driverName = vehicle?.driver_name || 'Assigned Driver';
+  const driverName = vehicle?.driver_name || 'Assigned driver';
 
-  const corridorNote = isBoarding
-    ? `At Bay ${queueEntry.bay_number} · Boarding now`
-    : isNext
-    ? route.is_passing_corridor
-      ? 'Approaching via Manghinao / San Pascual Rd'
-      : 'Staged next at terminal bay'
-    : 'En route along Palico–Balayan–Batangas Rd';
+  const freshnessText =
+    cardConfidence.reportCount > 0
+      ? `${cardConfidence.reportCount} report${cardConfidence.reportCount === 1 ? '' : 's'}, ${cardConfidence.updatedAgoText}`
+      : t.noActiveReports;
 
   const handleQuickUpdate = (status: OccupancyStatus) => {
     const result = submitOccupancyReport(route.route_id, status);
     setQuickToast({
       text: result.message,
       isError: !result.success,
-      isWarning: Boolean(result.isAnomaly),
     });
     setTimeout(() => setQuickToast(null), 4000);
   };
@@ -190,7 +158,6 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
     setQuickToast({
       text: res.message,
       isError: !res.success,
-      isWarning: res.success,
     });
     setTimeout(() => setQuickToast(null), 4000);
   };
@@ -201,7 +168,6 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
       setQuickToast({
         text: res.message,
         isError: true,
-        isWarning: true,
       });
       setTimeout(() => setQuickToast(null), 4200);
     }
@@ -209,345 +175,221 @@ export const ApproachingVehicleCard: React.FC<ApproachingVehicleCardProps> = ({
 
   return (
     <article
-      className={`rounded-2xl bg-white p-4 transition-all space-y-3 ${
-        isBoarded
-          ? 'border-2 border-emerald-600 shadow-sm ring-2 ring-emerald-100'
-          : isBoarding
-          ? 'border-2 border-cyan-600 shadow-sm'
-          : isClosest
-          ? 'border-2 border-cyan-500/80 shadow-xs'
-          : 'border border-slate-200 hover:border-cyan-300'
+      className={`rounded-2xl bg-white p-4 transition-colors space-y-3 border ${
+        isBoarded ? 'border-[#0A5A70] bg-[#F6FAFB]' : 'border-[#E3EEF1]'
       }`}
     >
-      {/* Top Row: Queue Order + Arrival/ETA + Plate Number + Occupancy Badge */}
-      <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span
-              className={`font-black uppercase tracking-wide ${
-                isBoarded
-                  ? 'text-emerald-700'
-                  : isBoarding
-                  ? 'text-cyan-700'
-                  : isNext
-                  ? 'text-slate-800'
-                  : 'text-slate-500'
-              }`}
-            >
-              #{queueOrder} {isBoarding ? 'Boarding Now' : isNext ? 'Next in Line' : 'Approaching'}
+      {/* Essential View: Route, Plate, Occupancy + Freshness, Arrival */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[13px] font-semibold text-[#0A5A70]">
+              {route.route_code || unitCode}
             </span>
-            {isClosest && !isBoarded && (
-              <>
-                <span className="text-slate-300" aria-hidden="true">
-                  ·
-                </span>
-                <span className="font-extrabold text-emerald-700">
-                  Closest to you
-                  {typeof distanceToUserMeters === 'number'
-                    ? ` (${distanceToUserMeters < 1000 ? `${distanceToUserMeters}m` : `${(distanceToUserMeters / 1000).toFixed(1)}km`})`
-                    : ''}
-                </span>
-              </>
-            )}
-            <span className="text-slate-300" aria-hidden="true">
-              ·
+            <span className="text-[16px] font-semibold text-[#0B3C4C] tabular-nums">
+              {plateNumber}
             </span>
-            {isBoarding ? (
-              <div className="inline-flex flex-wrap items-center gap-1.5">
-                <LiveDispatchIndicator
-                  estimatedDispatchTime={queueEntry.estimated_dispatch_time}
-                  status={queueEntry.current_occupancy_status}
-                  compact
-                />
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
-                    trafficEta.statusLabel === 'Slower than usual'
-                      ? 'bg-red-100 text-red-800 border border-red-200'
-                      : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                  }`}
-                  title={`Traffic updated ${trafficUpdatedLabel}`}
-                >
-                  {trafficEta.statusLabel}
-                  {trafficEta.delayMinutes > 0 ? ` (+${trafficEta.delayMinutes}m)` : ''}
-                </span>
-              </div>
-            ) : (
-              <div className="inline-flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 font-mono tabular-nums font-bold text-cyan-800">
-                  <Clock className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
-                  <span>Arrives in ~{etaToUserMinutes ?? etaMins}m</span>
-                </span>
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
-                    trafficEta.statusLabel === 'Slower than usual'
-                      ? 'bg-red-100 text-red-800 border border-red-200'
-                      : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                  }`}
-                  title={`Traffic updated ${trafficUpdatedLabel}`}
-                >
-                  {trafficEta.statusLabel}
-                </span>
-              </div>
+            {queueOrder === 1 && isBoarding && (
+              <span className="text-[13px] font-medium text-[#3F5F6B]">
+                · Bay {queueEntry.bay_number}
+              </span>
             )}
           </div>
 
-          {/* Prominent Vehicle Plate Number + Unit & Driver Metadata */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono tabular-nums font-black text-sm tracking-wider shadow-xs"
-              title="Vehicle Plate Number"
-            >
-              {plateNumber}
-            </span>
-            <div className="text-xs text-slate-600 font-medium leading-snug">
-              <span className="font-bold text-slate-900">{unitCode}</span>
-              <span className="mx-1.5 text-slate-300" aria-hidden="true">
-                ·
+          <div className="flex flex-wrap items-center gap-2 text-[15px] text-[#0B3C4C] font-medium tabular-nums">
+            <Clock className="w-4 h-4 text-[#3F5F6B] shrink-0" aria-hidden="true" />
+            <span>Arrives in ~{arrivalMins} min</span>
+            {trafficEta.delaySeverity === 'slight' && (
+              <span className="px-2 py-0.5 rounded-lg bg-[#FEF7E6] text-[#92400E] border border-[#FDE68A] text-[13px] font-medium">
+                Slower (+{trafficEta.delayMinutes} min)
               </span>
-              <span>{vehicle?.bus_company || VEHICLE_SHORT_LABELS[route.vehicle_type]}</span>
-              <span className="hidden sm:inline">
-                <span className="mx-1.5 text-slate-300" aria-hidden="true">
-                  ·
-                </span>
-                <span>{driverName}</span>
+            )}
+            {trafficEta.delaySeverity === 'heavy' && (
+              <span className="px-2 py-0.5 rounded-lg bg-[#FDECEC] text-[#991B1B] border border-[#FECACA] text-[13px] font-medium">
+                {t.heavyDelay} (+{trafficEta.delayMinutes} min)
               </span>
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Semantic Occupancy Status Badge + Meaning */}
         <div className="flex flex-col items-end gap-1 shrink-0">
           <OccupancyBadge
             status={queueEntry.current_occupancy_status}
-            size={isBoarding ? 'lg' : 'md'}
-            labelMode="luwag"
+            size="md"
             isStale={Boolean(cardConfidence.isStale)}
           />
-          <span
-            className={`text-[11px] font-bold ${
-              cardConfidence.isStale ? 'text-slate-500' : occInfo.textClass
-            }`}
-          >
-            {cardConfidence.isStale ? 'Last report >20m ago · Refresh' : occInfo.detail}
+          <span className="text-[13px] text-[#3F5F6B] tabular-nums text-right">
+            {freshnessText}
           </span>
         </div>
       </div>
 
-      {/* Middle Row: Seat Count Progress + Corridor Location */}
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="inline-flex items-center gap-1 text-slate-600 font-medium">
-            <Navigation className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
-            <span>{corridorNote}</span>
-          </span>
-          <span className="font-mono tabular-nums font-extrabold text-slate-900">
-            {seatsFree > 0 ? `${seatsFree} seats open` : '0 seats open'} · {paxCount}/{maxCap}
-          </span>
-        </div>
-
-        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-          <div
-            className={`h-full transition-all duration-300 ${occInfo.barClass}`}
-            style={{ width: `${fillPct}%` }}
-          />
-        </div>
-
-        {/* Confidence / Freshness & Anti-Misinformation Guardrail Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
-          <span
-            className={`inline-flex items-center gap-1.5 font-semibold ${
-              cardConfidence.confidenceLevel === 'high'
-                ? 'text-emerald-800'
-                : cardConfidence.confidenceLevel === 'medium'
-                ? 'text-cyan-800'
-                : 'text-slate-600'
-            }`}
-          >
-            {cardConfidence.hasUnverifiedAnomaly ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-            ) : (
-              <ShieldCheck
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  cardConfidence.confidenceLevel === 'high'
-                    ? 'text-emerald-600'
-                    : cardConfidence.confidenceLevel === 'medium'
-                    ? 'text-cyan-600'
-                    : 'text-slate-400'
+      {/* Seat fill segments + Expandable More button */}
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="flex-1 min-w-0 space-y-1">
+          <div className="grid grid-cols-5 gap-1 max-w-[160px]" aria-hidden="true">
+            {[1, 2, 3, 4, 5].map((seg) => (
+              <span
+                key={seg}
+                className={`h-1.5 rounded-full ${
+                  seg <= fillSegments
+                    ? SEAT_BAR_COLOR[queueEntry.current_occupancy_status]
+                    : 'bg-[#E3EEF1]'
                 }`}
               />
-            )}
-            <span>
-              {cardConfidence.reportCount === 0
-                ? `No active reports on ${route.route_code || 'this route'} right now`
-                : cardConfidence.isStale
-                ? `Needs update · Last report ${cardConfidence.updatedAgoText}`
-                : `Based on ${cardConfidence.reportCount} recent report${
-                    cardConfidence.reportCount === 1 ? '' : 's'
-                  } · Updated ${cardConfidence.updatedAgoText}`}
-            </span>
-          </span>
-
-          {latestCrowdReport && (
-            <button
-              type="button"
-              onClick={handleFlagLatestReport}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-rose-700 cursor-pointer py-0.5 px-1.5 rounded-md hover:bg-rose-50 transition"
-              title="Flag inaccurate or tripper report"
-            >
-              <Flag className="w-3 h-3 shrink-0" />
-              <span>Flag inaccurate</span>
-            </button>
-          )}
+            ))}
+          </div>
+          <p className="text-[13px] text-[#3F5F6B] tabular-nums">
+            {seatsFree > 0 ? `${seatsFree} seats open` : 'Full'} ({paxCount}/{maxCap})
+          </p>
         </div>
 
-        {cardConfidence.hasUnverifiedAnomaly && (
-          <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-950 flex items-start gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
-            <span>
-              {cardConfidence.anomalyNote ||
-                'Conflicting low-trust / rapid-flip report flagged as unverified — verified status preserved.'}
-            </span>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          aria-expanded={expanded}
+          className="min-h-[44px] px-3 rounded-xl border border-[#E3EEF1] hover:border-[#0A5A70] text-[13px] font-semibold text-[#0B3C4C] inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
+        >
+          <span>{expanded ? t.less : t.more}</span>
+          {expanded ? (
+            <ChevronUp className="w-4 h-4 text-[#3F5F6B]" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-[#3F5F6B]" aria-hidden="true" />
+          )}
+        </button>
       </div>
 
-      {/* Bottom Interactive Row on Active Boarding Vehicle: 1-Tap Seat Report */}
-      {isBoarding && !isBoarded && (
-        <div className="pt-2.5 border-t border-slate-100 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span className="font-bold text-slate-600">
-              Update seat status · Trust-weighted consensus
-            </span>
-            <button
-              type="button"
-              onClick={() => onOpenExactReport(route.route_id)}
-              className="inline-flex items-center gap-1 font-bold text-cyan-700 hover:text-cyan-900 cursor-pointer py-1 px-1.5 rounded-lg hover:bg-cyan-50 transition"
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>Exact seat count</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => handleQuickUpdate('Maluwag')}
-              className={`min-h-[44px] px-2 py-2 rounded-xl border text-xs font-extrabold transition active:scale-[0.98] cursor-pointer flex flex-col items-center justify-center leading-tight ${
-                queueEntry.current_occupancy_status === 'Maluwag'
-                  ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
-                  : 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
-              }`}
-            >
-              <span>Luwag</span>
-              <span
-                className={`text-[10px] font-medium ${
-                  queueEntry.current_occupancy_status === 'Maluwag'
-                    ? 'text-emerald-100'
-                    : 'text-emerald-700'
-                }`}
-              >
-                Plenty seats
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickUpdate('Kalahati')}
-              className={`min-h-[44px] px-2 py-2 rounded-xl border text-xs font-extrabold transition active:scale-[0.98] cursor-pointer flex flex-col items-center justify-center leading-tight ${
-                queueEntry.current_occupancy_status === 'Kalahati'
-                  ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-xs'
-                  : 'bg-amber-50 text-amber-950 border-amber-200 hover:bg-amber-100'
-              }`}
-            >
-              <span>Kalahati</span>
-              <span
-                className={`text-[10px] font-medium ${
-                  queueEntry.current_occupancy_status === 'Kalahati'
-                    ? 'text-amber-950'
-                    : 'text-amber-800'
-                }`}
-              >
-                Half-full
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickUpdate('Puno')}
-              className={`min-h-[44px] px-2 py-2 rounded-xl border text-xs font-extrabold transition active:scale-[0.98] cursor-pointer flex flex-col items-center justify-center leading-tight ${
-                queueEntry.current_occupancy_status === 'Puno'
-                  ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
-                  : 'bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100'
-              }`}
-            >
-              <span>Puno</span>
-              <span
-                className={`text-[10px] font-medium ${
-                  queueEntry.current_occupancy_status === 'Puno' ? 'text-rose-100' : 'text-rose-700'
-                }`}
-              >
-                Full
-              </span>
-            </button>
-          </div>
+      {/* Compact empty report prompt when 0 reports */}
+      {cardConfidence.reportCount === 0 && !expanded && (
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E3EEF1] text-[13px]">
+          <span className="text-[#3F5F6B]">
+            {t.noActiveReports} · {t.beFirstToReport}
+          </span>
+          <button
+            type="button"
+            onClick={() => onOpenExactReport(route.route_id)}
+            className="min-h-[36px] px-3 rounded-xl border border-[#0A5A70] text-[#0A5A70] text-[13px] font-semibold hover:bg-[#EAF6F8] transition cursor-pointer shrink-0"
+          >
+            {t.reportSeats}
+          </button>
         </div>
       )}
 
-      {/* Board This Jeepney / Active Ride Lock Action (Available on every approaching/boarding vehicle) */}
-      <div className="pt-2.5 border-t border-slate-100 space-y-2">
-        {isBoarded ? (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-800">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Riding Now · Use live bar above to update seats</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => endRide('manual')}
-              className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
-            >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span>Got Off / End Ride</span>
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={handleBoardClick}
-            className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-between gap-2 transition cursor-pointer ${
-              isClosest || isBoarding
-                ? 'bg-cyan-700 hover:bg-cyan-800 text-white shadow-xs'
-                : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-950 border border-cyan-200'
-            }`}
-          >
-            <span className="flex items-center gap-1.5 truncate">
-              <ArrowUpRight className="w-4 h-4 shrink-0" />
+      {/* Expandable Secondary Details */}
+      {expanded && (
+        <div className="pt-3 border-t border-[#E3EEF1] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#3F5F6B]">
+            <span className="inline-flex items-center gap-1.5">
+              <Navigation className="w-4 h-4 text-[#0A5A70] shrink-0" aria-hidden="true" />
               <span>
-                {hasOtherActiveRide ? 'Switch & Board This Jeepney' : 'Board This Jeepney'}
+                {unitCode} · {driverName}
               </span>
             </span>
-            <span
-              className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${
-                isClosest || isBoarding ? 'text-cyan-100' : 'text-cyan-700'
+            {latestCrowdReport && (
+              <button
+                type="button"
+                onClick={handleFlagLatestReport}
+                className="min-h-[36px] px-2.5 rounded-lg text-[13px] font-medium text-[#3F5F6B] hover:text-[#991B1B] hover:bg-[#FDECEC] inline-flex items-center gap-1 cursor-pointer transition"
+              >
+                <Flag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Flag inaccurate</span>
+              </button>
+            )}
+          </div>
+
+          {cardConfidence.hasUnverifiedAnomaly && (
+            <div className="p-2.5 rounded-xl bg-[#FEF7E6] border border-[#FDE68A] text-[13px] text-[#92400E] flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                {cardConfidence.anomalyNote ||
+                  'Outlier report held for verification — consensus preserved.'}
+              </span>
+            </div>
+          )}
+
+          {/* Quick 1-Tap Seat Update */}
+          {isBoarding && !isBoarded && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[13px]">
+                <span className="font-medium text-[#3F5F6B]">Update seat status</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenExactReport(route.route_id)}
+                  className="min-h-[36px] px-2.5 rounded-lg text-[13px] font-semibold text-[#0A5A70] hover:bg-[#EAF6F8] inline-flex items-center gap-1 cursor-pointer transition"
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Exact count</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(['Maluwag', 'Kalahati', 'Puno'] as OccupancyStatus[]).map((st) => {
+                  const selected = queueEntry.current_occupancy_status === st;
+                  const activeStyle =
+                    st === 'Maluwag'
+                      ? 'bg-[#EAFBF0] border-[#16A34A] text-[#166534]'
+                      : st === 'Kalahati'
+                      ? 'bg-[#FEF7E6] border-[#F5B53D] text-[#92400E]'
+                      : 'bg-[#FDECEC] border-[#E5533D] text-[#991B1B]';
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => handleQuickUpdate(st)}
+                      className={`min-h-[44px] px-2 rounded-xl border text-[13px] font-semibold transition cursor-pointer ${
+                        selected
+                          ? activeStyle
+                          : 'bg-white border-[#E3EEF1] text-[#0B3C4C] hover:bg-[#F6FAFB]'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Track this jeepney (Outlined Secondary CTA) */}
+          {isBoarded ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#166534]">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" aria-hidden="true" />
+                <span>Tracking active ride</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => endRide('manual')}
+                className="min-h-[44px] px-3.5 rounded-xl border border-[#E5533D] text-[#991B1B] hover:bg-[#FDECEC] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+              >
+                <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>End ride</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleBoardClick}
+              className="w-full min-h-[44px] px-4 rounded-xl border border-[#0A5A70] text-[#0A5A70] hover:bg-[#EAF6F8] text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <span>
+                {hasOtherActiveRide ? `Switch & ${t.trackThisJeepney}` : t.trackThisJeepney}
+              </span>
+            </button>
+          )}
+
+          {quickToast && (
+            <p
+              className={`text-[13px] font-medium px-3 py-2 rounded-xl border ${
+                quickToast.isError
+                  ? 'bg-[#FEF7E6] text-[#92400E] border-[#FDE68A]'
+                  : 'bg-[#EAFBF0] text-[#166534] border-[#BBF7D0]'
               }`}
             >
-              {plateNumber} · {unitCode}
-            </span>
-          </button>
-        )}
-
-        {quickToast && (
-          <p
-            className={`text-xs font-semibold px-3 py-2 rounded-xl border ${
-              quickToast.isError || quickToast.isWarning
-                ? 'bg-amber-50 text-amber-900 border-amber-200'
-                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-            }`}
-          >
-            {quickToast.text}
-          </p>
-        )}
-      </div>
+              {quickToast.text}
+            </p>
+          )}
+        </div>
+      )}
     </article>
   );
 };

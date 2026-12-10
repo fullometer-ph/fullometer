@@ -97,11 +97,14 @@ import {
   saveTrafficSnapshots,
 } from '../utils/trafficEngine';
 
+import { AppLanguage } from '../utils/i18n';
+
 const PITCH_MODE_STORAGE_KEY = 'fullometer_pitch_mode_v1';
 const DEMO_SESSION_STORAGE_KEY = 'fullometer_demo_session_v1';
 const FAV_ROUTES_STORAGE_KEY = 'fullometer_fav_routes_v1';
 const FAV_STOPS_STORAGE_KEY = 'fullometer_fav_stops_v1';
 const ACTIVE_RIDE_STORAGE_KEY = 'fullometer_active_ride_v1';
+const LANG_STORAGE_KEY = 'fullometer_lang_v1';
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'pamadiaaa1@gmail.com';
 
@@ -340,7 +343,11 @@ interface AppContextType {
   // Computed & Composites
   routeComposites: RouteQueueComposite[];
 
-  // Persistent UI Navigation State
+  // Persistent UI Navigation State & Language
+  language: AppLanguage;
+  setLanguage: (lang: AppLanguage) => void;
+  commuterTab: 'rides' | 'map' | 'hotspots' | 'favorites';
+  setCommuterTab: (tab: 'rides' | 'map' | 'hotspots' | 'favorites') => void;
   commuterViewMode: 'list' | 'map';
   setCommuterViewMode: (mode: 'list' | 'map') => void;
   selectedMapBay: number | null;
@@ -512,7 +519,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
   ]);
 
-  const [commuterViewMode, setCommuterViewMode] = useState<'list' | 'map'>('list');
+  const [language, setLanguageState] = useState<AppLanguage>(() => {
+    try {
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === 'fil' || saved === 'en') return saved;
+    } catch {
+      // ignore
+    }
+    return 'en';
+  });
+  const setLanguage = useCallback((lang: AppLanguage) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const [commuterTab, setCommuterTabState] = useState<'rides' | 'map' | 'hotspots' | 'favorites'>('rides');
+  const [commuterViewMode, setCommuterViewModeState] = useState<'list' | 'map'>('list');
+
+  const setCommuterTab = useCallback((tab: 'rides' | 'map' | 'hotspots' | 'favorites') => {
+    setCommuterTabState(tab);
+    setCommuterViewModeState(tab === 'map' ? 'map' : 'list');
+  }, []);
+
+  const setCommuterViewMode = useCallback((mode: 'list' | 'map') => {
+    setCommuterViewModeState(mode);
+    setCommuterTabState((prev) => (mode === 'map' ? 'map' : prev === 'map' ? 'rides' : prev));
+  }, []);
+
   const [selectedMapBay, setSelectedMapBay] = useState<number | null>(1);
 
   const [isAutoSimulationActive, setIsAutoSimulationActive] = useState<boolean>(false);
@@ -1860,7 +1897,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       triggerHaptic(15);
       playChime('bell');
-      pushToast(`Bay occupancy set to ${status === 'Maluwag' ? 'Luwag' : status}.`, 'success');
+      pushToast(`Bay occupancy set to ${status}.`, 'success');
     },
     [queues, vehicles, currentUser, firebaseUser, isAuthenticatedForRole, syncQueueToFirestore, triggerHaptic, playChime, pushToast]
   );
@@ -2353,7 +2390,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         triggerHaptic(15);
         playChime('report');
-        pushToast('Report submitted! Thanks for helping fellow commuters.', 'success');
+        pushToast(`Thanks! Reported ${occupancy} on ${routeMeta?.route_code || 'BW-02'}`, 'success');
       } else {
         playChime('bell');
         pushToast('Outlier report marked unverified to protect consensus.', 'warning');
@@ -2364,9 +2401,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           success: true,
           isAnomaly: true,
           pointsAwarded: 0,
-          message: `${anomaly.reason}. Marked unverified (0 pts); verified consensus kept at ${
-            targetStatus === 'Maluwag' ? 'Luwag' : targetStatus
-          }.`,
+          message: `${anomaly.reason}. Marked unverified (0 pts); verified consensus kept at ${targetStatus}.`,
         };
       }
 
@@ -2537,7 +2572,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!activeRide) {
         return {
           success: false,
-          message: 'No active ride selected. Tap "Board This Jeepney" first.',
+          message: 'No active ride selected. Tap "Track this jeepney" first.',
         };
       }
       return submitVehicleOccupancyReport({
@@ -2672,7 +2707,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         is_anomaly: isBlockedAsAnomaly,
         anomaly_reason:
           anomaly.reason ||
-          `Low-trust (1.2) outlier "${oppositeStatus === 'Maluwag' ? 'Luwag' : oppositeStatus}" conflicts with current consensus`,
+          `Low-trust (1.2) outlier "${oppositeStatus}" conflicts with current consensus`,
         flagged_inaccurate: false,
         flagged_count: 0,
         points_awarded: 0,
@@ -2713,11 +2748,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       playChime('bell');
       return {
         success: true,
-        message: `Tripper report ("${
-          oppositeStatus === 'Maluwag' ? 'Luwag' : oppositeStatus
-        }", Trust 1.2) caught & marked unverified — consensus stayed ${
-          consensus.consensusStatus === 'Maluwag' ? 'Luwag' : consensus.consensusStatus
-        }.`,
+        message: `Tripper report ("${oppositeStatus}", Trust 1.2) caught & marked unverified — consensus stayed ${consensus.consensusStatus}.`,
       };
     },
     [routes, selectedTerminalId, queues, reports, users, vehicles, playChime]
@@ -3226,7 +3257,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCommuterViewMode('map');
       playChime('click');
     },
-    [playChime]
+    [playChime, setCommuterViewMode]
   );
 
   const toggleHoldBay = useCallback(
@@ -3611,6 +3642,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addNewVehicleToQueue,
         sendSmsCommand,
         routeComposites,
+        language,
+        setLanguage,
+        commuterTab,
+        setCommuterTab,
         commuterViewMode,
         setCommuterViewMode,
         selectedMapBay,

@@ -2,15 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { OccupancyStatus } from '../../types';
 import { OccupancyBadge } from '../Common/OccupancyBadge';
-import { getTrustTierInfo } from '../../utils/trustConsensus';
 import { RIDE_UPDATE_COOLDOWN_MS, evaluateCorridorProximity } from '../../utils/rideMatching';
 import {
-  Bus,
   CheckCircle2,
   Clock,
   LogOut,
   Navigation,
-  ShieldCheck,
   Sparkles,
   AlertTriangle,
 } from 'lucide-react';
@@ -30,7 +27,6 @@ export const ActiveRidePanel: React.FC<ActiveRidePanelProps> = ({ onOpenExactRid
     locationSource,
     isSimulatedInTerminal,
     selectedTerminalId,
-    currentUser,
     rateLimitMap,
     submitActiveRideOccupancy,
     endRide,
@@ -106,8 +102,6 @@ export const ActiveRidePanel: React.FC<ActiveRidePanelProps> = ({ onOpenExactRid
     ? Math.max(1, Math.ceil((RIDE_UPDATE_COOLDOWN_MS - cooldownElapsed) / 1000))
     : 0;
 
-  const trustTier = getTrustTierInfo(currentUser.trust_score);
-
   const handleTapOccupancy = (status: OccupancyStatus) => {
     const res = submitActiveRideOccupancy(status);
     setFeedback({
@@ -120,195 +114,116 @@ export const ActiveRidePanel: React.FC<ActiveRidePanelProps> = ({ onOpenExactRid
 
   return (
     <section
-      aria-label="Active Ride Status"
-      className="rounded-2xl bg-cyan-950 text-white border border-emerald-400/50 shadow-sm overflow-hidden"
+      aria-label="Active ride status"
+      className="rounded-2xl bg-white text-[#0B3C4C] border border-[#0A5A70] p-4 sm:p-5 space-y-3 shadow-xs"
     >
-      {/* Top Status & End Ride Bar */}
-      <div className="p-3.5 sm:p-4 bg-gradient-to-r from-emerald-900/60 via-cyan-950 to-cyan-900/90 border-b border-cyan-800/80 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-black uppercase tracking-wider text-emerald-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              Riding Now
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#3F5F6B] tabular-nums">
+            <span className="font-semibold text-[#0A5A70]">Active ride</span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {boardedMins === 0 ? 'Just started' : `${boardedMins} min on board`}
             </span>
-            <span className="text-cyan-600" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-mono tabular-nums font-bold text-cyan-200 inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-              {boardedMins === 0 ? 'Just boarded' : `${boardedMins}m on board`}
-            </span>
-            <span className="text-cyan-600" aria-hidden="true">
-              ·
-            </span>
-            <span className="text-cyan-100 font-semibold">
-              Bay {activeRide.bay_number} · {activeRide.route_code}
+            <span aria-hidden="true">·</span>
+            <span>
+              {activeRide.route_code} (Bay {activeRide.bay_number})
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white text-slate-950 font-mono tabular-nums font-black text-sm tracking-wider shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[18px] font-semibold text-[#0B3C4C] tabular-nums">
               {activeRide.plate_number}
             </span>
-            <div className="min-w-0">
-              <p className="text-sm sm:text-base font-extrabold text-white leading-tight break-words">
-                {activeRide.body_number}
-              </p>
-              <p className="text-[11px] sm:text-xs text-cyan-200 break-words">
-                {activeRide.route_name}
-              </p>
-            </div>
+            <span className="text-[14px] text-[#3F5F6B] truncate">{activeRide.route_name}</span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
-          <div className="flex flex-col items-start sm:items-end gap-0.5">
-            <OccupancyBadge status={currentStatus} size="md" labelMode="luwag" />
-            <span className="text-[11px] font-mono tabular-nums font-bold text-cyan-100">
-              {seatsFree > 0 ? `${seatsFree} seats open` : 'Full'} · {paxCount}/{maxCap}
-            </span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="text-right">
+            <OccupancyBadge status={currentStatus} size="md" />
+            <p className="text-[13px] text-[#3F5F6B] tabular-nums mt-0.5">
+              {seatsFree > 0 ? `${seatsFree} seats open` : 'Full'} ({paxCount}/{maxCap})
+            </p>
           </div>
-
           <button
             type="button"
             onClick={() => endRide('manual')}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 shadow-xs"
+            className="min-h-[44px] px-3.5 rounded-xl border border-[#E5533D] text-[#991B1B] hover:bg-[#FDECEC] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
           >
-            <LogOut className="w-4 h-4 shrink-0" />
-            <span>Got Off / End Ride</span>
+            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>End ride</span>
           </button>
         </div>
       </div>
 
-      {/* Live Seat Update Controls + Consistency Guardrail */}
-      <div className="p-3.5 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1.5 text-cyan-100 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+      <div className="pt-3 border-t border-[#E3EEF1] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+          <span className="inline-flex items-center gap-1.5 text-[#3F5F6B]">
+            <Navigation className="w-4 h-4 text-[#0A5A70] shrink-0" aria-hidden="true" />
             <span>
-              On-route verified
-              {proximity ? ` · Near ${proximity.nearestStopName}` : ''}
+              {proximity ? `Near ${proximity.nearestStopName}` : 'Tracking route'}
             </span>
-            <span className="text-cyan-600" aria-hidden="true">
-              ·
-            </span>
-            <span className="inline-flex items-center gap-1 text-cyan-200">
-              <ShieldCheck className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-              Trust {currentUser.trust_score.toFixed(1)} ({trustTier.multiplierText})
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenExactRideReport(activeRide.queue_id)}
-            className="min-h-[36px] px-2.5 py-1 rounded-lg bg-cyan-900 hover:bg-cyan-800 border border-cyan-700 text-cyan-100 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition shrink-0"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-            <span>Exact seat count</span>
-          </button>
-        </div>
-
-        {/* 1-Tap Seat Availability Selector */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="font-bold text-cyan-100 flex items-center gap-1.5">
-              <Bus className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-              <span>Tap to update live seats while riding:</span>
-            </span>
+          </span>
+          <div className="flex items-center gap-2">
             {isCoolingDown && (
-              <span className="font-mono tabular-nums font-bold text-amber-300">
-                Cooldown {Math.floor(cooldownSec / 60)}m {cooldownSec % 60}s
+              <span className="text-[13px] font-medium text-[#92400E] tabular-nums">
+                Wait {Math.floor(cooldownSec / 60)}m {cooldownSec % 60}s
               </span>
             )}
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
-              onClick={() => handleTapOccupancy('Maluwag')}
-              disabled={isCoolingDown}
-              className={`min-h-[48px] px-2 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer flex flex-col items-center justify-center leading-tight disabled:opacity-55 disabled:cursor-not-allowed ${
-                currentStatus === 'Maluwag'
-                  ? 'bg-emerald-500 text-slate-950 border-emerald-300 shadow-sm'
-                  : 'bg-cyan-900/80 text-emerald-200 border-cyan-700 hover:bg-emerald-900/70'
-              }`}
+              onClick={() => onOpenExactRideReport(activeRide.queue_id)}
+              className="min-h-[36px] px-2.5 rounded-lg text-[13px] font-semibold text-[#0A5A70] hover:bg-[#EAF6F8] inline-flex items-center gap-1 cursor-pointer transition"
             >
-              <span>Luwag</span>
-              <span
-                className={`text-[10px] font-semibold ${
-                  currentStatus === 'Maluwag' ? 'text-emerald-950' : 'text-emerald-300/80'
-                }`}
-              >
-                Seats open
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleTapOccupancy('Kalahati')}
-              disabled={isCoolingDown}
-              className={`min-h-[48px] px-2 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer flex flex-col items-center justify-center leading-tight disabled:opacity-55 disabled:cursor-not-allowed ${
-                currentStatus === 'Kalahati'
-                  ? 'bg-amber-400 text-slate-950 border-amber-200 shadow-sm'
-                  : 'bg-cyan-900/80 text-amber-200 border-cyan-700 hover:bg-amber-900/60'
-              }`}
-            >
-              <span>Kalahati</span>
-              <span
-                className={`text-[10px] font-semibold ${
-                  currentStatus === 'Kalahati' ? 'text-amber-950' : 'text-amber-300/80'
-                }`}
-              >
-                Half-full
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleTapOccupancy('Puno')}
-              disabled={isCoolingDown}
-              className={`min-h-[48px] px-2 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer flex flex-col items-center justify-center leading-tight disabled:opacity-55 disabled:cursor-not-allowed ${
-                currentStatus === 'Puno'
-                  ? 'bg-rose-500 text-white border-rose-300 shadow-sm'
-                  : 'bg-cyan-900/80 text-rose-200 border-cyan-700 hover:bg-rose-900/60'
-              }`}
-            >
-              <span>Puno</span>
-              <span
-                className={`text-[10px] font-semibold ${
-                  currentStatus === 'Puno' ? 'text-rose-100' : 'text-rose-300/80'
-                }`}
-              >
-                Full
-              </span>
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Exact seat count</span>
             </button>
           </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {(['Maluwag', 'Kalahati', 'Puno'] as OccupancyStatus[]).map((st) => {
+            const active = currentStatus === st;
+            const activeStyle =
+              st === 'Maluwag'
+                ? 'bg-[#EAFBF0] border-[#16A34A] text-[#166534]'
+                : st === 'Kalahati'
+                ? 'bg-[#FEF7E6] border-[#F5B53D] text-[#92400E]'
+                : 'bg-[#FDECEC] border-[#E5533D] text-[#991B1B]';
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => handleTapOccupancy(st)}
+                disabled={isCoolingDown}
+                className={`min-h-[44px] px-2 rounded-xl border text-[14px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  active ? activeStyle : 'bg-[#F6FAFB] border-[#E3EEF1] text-[#0B3C4C] hover:bg-[#EAF6F8]'
+                }`}
+              >
+                {st}
+              </button>
+            );
+          })}
         </div>
 
         {feedback && (
           <div
-            className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-start gap-2 border ${
+            className={`px-3 py-2 rounded-xl text-[13px] font-medium flex items-start gap-2 border ${
               feedback.isError || feedback.isWarning
-                ? 'bg-amber-950/80 text-amber-200 border-amber-600/60'
-                : 'bg-emerald-950/80 text-emerald-200 border-emerald-500/60'
+                ? 'bg-[#FEF7E6] text-[#92400E] border-[#FDE68A]'
+                : 'bg-[#EAFBF0] text-[#166534] border-[#BBF7D0]'
             }`}
           >
             {feedback.isError || feedback.isWarning ? (
-              <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             )}
             <span>{feedback.text}</span>
           </div>
         )}
-
-        <p className="text-[11px] text-cyan-200/85 flex items-center gap-1.5">
-          <Navigation className="w-3 h-3 text-cyan-300 shrink-0" />
-          <span>
-            Auto-release protection active: ends safely if trip completes or you move off the{' '}
-            {activeRide.route_code} corridor.
-          </span>
-        </p>
       </div>
     </section>
   );

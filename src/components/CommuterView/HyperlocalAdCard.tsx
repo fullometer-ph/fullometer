@@ -1,19 +1,24 @@
 import React, { useState } from 'react';
 import { Ad_Campaign } from '../../types';
 import { useApp } from '../../context/AppContext';
-import { Coffee, Tag, Check, ExternalLink, MapPin, Sparkles } from 'lucide-react';
+import { Coffee, Tag, Check } from 'lucide-react';
 
 interface HyperlocalAdCardProps {
   ad: Ad_Campaign;
+  onRedeem?: (ad: Ad_Campaign) => void;
 }
 
-export const HyperlocalAdCard: React.FC<HyperlocalAdCardProps> = ({ ad }) => {
+export const HyperlocalAdCard: React.FC<HyperlocalAdCardProps> = ({ ad, onRedeem }) => {
   const { recordAdClick, playChime } = useApp();
   const [copied, setCopied] = useState(false);
 
   const handleClaim = () => {
     recordAdClick(ad.campaign_id);
     playChime('click');
+    if (onRedeem) {
+      onRedeem(ad);
+      return;
+    }
     if (ad.discount_code) {
       navigator.clipboard?.writeText(ad.discount_code);
       setCopied(true);
@@ -22,51 +27,41 @@ export const HyperlocalAdCard: React.FC<HyperlocalAdCardProps> = ({ ad }) => {
   };
 
   return (
-    <div className="my-3 rounded-2xl bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-amber-500/10 border-2 border-amber-300/80 p-4 sm:p-5 shadow-xs relative overflow-hidden">
-      {/* Geofence verified badge */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold text-[10px] tracking-wide border border-amber-300">
-          <Sparkles className="w-3 h-3 text-amber-600 shrink-0" />
-          <span>HYPERLOCAL TERMINAL OFFER • {ad.distance_meters}m AWAY</span>
-        </span>
-        {ad.badge_text && (
-          <span className="bg-cyan-800 text-amber-300 px-2 py-0.5 rounded-md text-[10px] font-black tracking-wide shrink-0">
-            {ad.badge_text}
-          </span>
-        )}
-      </div>
-
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="space-y-1 min-w-0">
-          <h4 className="font-extrabold text-sm sm:text-base text-cyan-950 flex items-center gap-2">
-            <Coffee className="w-4 h-4 text-amber-600 shrink-0" />
+    <div className="rounded-2xl bg-white border border-[#E3EEF1] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div className="space-y-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#3F5F6B]">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B3C4C]">
+            <Coffee className="w-4 h-4 text-[#0A5A70] shrink-0" aria-hidden="true" />
             <span>{ad.merchant_name}</span>
-          </h4>
-          <p className="font-bold text-xs text-slate-800">{ad.headline}</p>
-          <p className="text-xs text-[#64748B] leading-relaxed max-w-lg">{ad.body_text}</p>
+          </span>
+          {ad.badge_text && (
+            <span className="px-2 py-0.5 rounded-lg bg-[#EAF6F8] text-[#0A5A70] font-semibold text-[12px]">
+              {ad.badge_text}
+            </span>
+          )}
+          <span className="tabular-nums">{ad.distance_meters} m away</span>
         </div>
-
-        {/* Claim / Voucher button */}
-        <div className="shrink-0 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={handleClaim}
-            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-          >
-            {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Code Copied: {ad.discount_code}</span>
-              </>
-            ) : (
-              <>
-                <Tag className="w-3.5 h-3.5 text-amber-400" />
-                <span>Show Screen for {ad.discount_code || 'Promo'}</span>
-              </>
-            )}
-          </button>
-        </div>
+        <p className="text-[15px] font-semibold text-[#0B3C4C]">{ad.headline}</p>
+        <p className="text-[13px] text-[#3F5F6B] leading-snug">{ad.body_text}</p>
       </div>
+
+      <button
+        type="button"
+        onClick={handleClaim}
+        className="w-full sm:w-auto px-4 min-h-[44px] rounded-xl border border-[#0A5A70] text-[#0A5A70] hover:bg-[#EAF6F8] text-[14px] font-semibold transition inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+      >
+        {copied ? (
+          <>
+            <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Copied {ad.discount_code}</span>
+          </>
+        ) : (
+          <>
+            <Tag className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Claim perk</span>
+          </>
+        )}
+      </button>
     </div>
   );
 };
