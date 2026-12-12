@@ -253,7 +253,7 @@ export const AdCampaignManager: React.FC = () => {
               <p className="text-2xl sm:text-3xl font-black text-cyan-950 font-mono">
                 {totalImpressions.toLocaleString()}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">Commuters viewing route cards & bays</p>
+              <p className="text-[11px] text-slate-500 mt-1">Commuters viewing route cards &amp; stops</p>
             </div>
 
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
@@ -322,7 +322,7 @@ export const AdCampaignManager: React.FC = () => {
               <div>
                 <h3 className="font-extrabold text-base text-cyan-950">Live Merchant Promotions</h3>
                 <p className="text-xs text-slate-500">
-                  Targeted vouchers shown to commuters while waiting at bays or travelling to their destinations
+                  Targeted vouchers shown to commuters while waiting or travelling along the corridor
                 </p>
               </div>
               <span className="text-xs font-bold text-slate-500">{filteredAds.length} Displayed</span>
@@ -599,7 +599,7 @@ export const AdCampaignManager: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-cyan-50">
                 <div className="p-2.5 rounded-xl bg-cyan-900/80 border border-cyan-800">
                   <span className="font-bold text-white block">⭐ Exclusive Route Sponsor (₱799/mo)</span>
-                  <span className="text-[11px] text-cyan-200/80">Be the ONLY featured restaurant shown at the top of Loading Bay 1 for Bauan travelers.</span>
+                  <span className="text-[11px] text-cyan-200/80">Be the ONLY featured restaurant shown at the top of Bauan – Batangas for BPI Bauan travelers.</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-cyan-900/80 border border-cyan-800">
                   <span className="font-bold text-white block">📍 Live Terminal Map Radar Pin</span>
@@ -790,7 +790,7 @@ export const AdCampaignManager: React.FC = () => {
                   required
                   value={newHeadline}
                   onChange={(e) => setNewHeadline(e.target.value)}
-                  placeholder="e.g. 10-minute wait at Bay 2?"
+                  placeholder="e.g. Passing San Pascual Public Market?"
                   className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold"
                 />
               </div>

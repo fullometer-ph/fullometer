@@ -53,22 +53,22 @@ export const SettingsProfileModal: React.FC = () => {
       onClick={closeSettingsModal}
     >
       <div
-        className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90dvh] flex flex-col"
+        className="w-full sm:max-w-lg bg-[var(--surface)] text-[var(--ink)] rounded-t-2xl sm:rounded-2xl shadow-2xl border border-[var(--line)] overflow-hidden max-h-[90dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#0A5A70] shrink-0">
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[var(--brand-700)] shrink-0">
           <div className="w-10 h-1.5 rounded-full bg-white/35" />
         </div>
         {/* Header */}
-        <div className="bg-[#0A5A70] text-white px-5 pb-4 pt-2 sm:pt-4 flex items-center justify-between gap-3 shrink-0">
+        <div className="bg-[var(--brand-700)] text-white px-5 pb-4 pt-2 sm:pt-4 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <SlidersHorizontal className="w-5 h-5 text-[#19D3A2] shrink-0" />
+            <SlidersHorizontal className="w-5 h-5 text-[var(--ok)] shrink-0" />
             <div className="min-w-0">
-              <h2 id="settings-modal-title" className="text-base font-black tracking-tight">
+              <h2 id="settings-modal-title" className="text-[18px] font-bold tracking-tight">
                 Profile &amp; App Settings
               </h2>
-              <p className="text-[11px] text-cyan-100">
-                Manage your commuter profile, session, and presenter options
+              <p className="text-[12px] text-white/80">
+                Manage your commuter profile, session, and options
               </p>
             </div>
           </div>
@@ -84,30 +84,30 @@ export const SettingsProfileModal: React.FC = () => {
         </div>
 
         {/* Body */}
-        <div className="p-5 overflow-y-auto no-scrollbar space-y-5 text-xs">
+        <div className="p-5 overflow-y-auto no-scrollbar space-y-5 text-[14px]">
           {/* Account Section */}
           {authSession && !authSession.isDemoMode ? (
-            <div className="p-4 rounded-2xl bg-[#EAF6F8] border border-cyan-200 space-y-3">
+            <div className="p-4 rounded-2xl bg-[var(--accent-soft)] border border-[var(--line)] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <UserCheck className="w-4 h-4 text-[var(--ok)] shrink-0" />
                   <div className="min-w-0">
-                    <p className="font-black text-[#0A5A70] truncate">{authSession.fullName}</p>
-                    <p className="text-[11px] text-slate-600 truncate">
+                    <p className="font-bold text-[var(--ink)] truncate">{authSession.fullName}</p>
+                    <p className="text-[12px] text-[var(--ink-muted)] truncate">
                       {authSession.email || authSession.phoneNumber} ·{' '}
                       {ROLE_ACCOUNTS_META[authSession.approvedRole].shortLabel}
                     </p>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold shrink-0">
-                  Verified Session
+                <span className="px-2 py-0.5 rounded-full bg-[var(--ok-bg)] text-[var(--ok-text)] text-[11px] font-semibold shrink-0">
+                  Verified session
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#0A5A70] font-semibold">
+              <div className="flex flex-wrap items-center gap-3 text-[13px] text-[var(--ink)] font-medium">
                 <span className="inline-flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#1597B3]" />
-                  Trust Score: <strong className="tabular-nums">{currentUser.trust_score.toFixed(1)}/5.0</strong>
+                  <ShieldCheck className="w-4 h-4 text-[var(--accent)]" />
+                  Trust score: <strong className="tabular-nums">{currentUser.trust_score.toFixed(1)}/5.0</strong>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">
@@ -121,20 +121,20 @@ export const SettingsProfileModal: React.FC = () => {
                   value={nameDraft}
                   onChange={(e) => setNameDraft(e.target.value)}
                   placeholder="Display name"
-                  className="flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-white border border-cyan-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1597B3]"
+                  className="flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[14px] font-medium text-[var(--ink)]"
                 />
                 <button
                   type="submit"
                   disabled={saving}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0A5A70] hover:bg-[#08485a] text-white font-bold cursor-pointer transition shrink-0"
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent)] text-white font-semibold cursor-pointer transition shrink-0"
                 >
                   {saving ? 'Saving...' : 'Save'}
                 </button>
               </form>
 
               {saveMessage && (
-                <p className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                <p className="text-[13px] font-semibold text-[var(--ok-text)] flex items-center gap-1">
+                  <CheckCircle2 className="w-4 h-4" />
                   <span>{saveMessage}</span>
                 </p>
               )}
@@ -145,18 +145,18 @@ export const SettingsProfileModal: React.FC = () => {
                   await signOut();
                   closeSettingsModal();
                 }}
-                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition"
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-[var(--bad-bg)] text-[var(--bad-text)] border border-[var(--bad)]/40 font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Sign Out</span>
+                <span>Sign out</span>
               </button>
             </div>
           ) : (
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <p className="font-black text-slate-900">Guest Commuter Mode</p>
-                <p className="text-[11px] text-slate-600 mt-0.5">
-                  Sign in to sync favorites and earn Trust Points.
+                <p className="font-bold text-[var(--ink)]">Guest Commuter Mode</p>
+                <p className="text-[13px] text-[var(--ink-muted)] mt-0.5">
+                  Sign in to sync saved stops and earn Trust Points.
                 </p>
               </div>
               <button
@@ -165,22 +165,22 @@ export const SettingsProfileModal: React.FC = () => {
                   closeSettingsModal();
                   openLoginModal('Commuter');
                 }}
-                className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#0A5A70] hover:bg-[#08485a] text-white font-extrabold cursor-pointer shrink-0"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent)] text-white font-semibold cursor-pointer shrink-0"
               >
-                Sign In
+                Sign in
               </button>
             </div>
           )}
 
           {/* Operator / Staff Portal Link */}
-          <div className="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl border border-[var(--line)] bg-[var(--surface-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                <Building2 className="w-4 h-4 text-[#0A5A70] shrink-0" />
+              <p className="font-bold text-[var(--ink)] flex items-center gap-1.5">
+                <Building2 className="w-4 h-4 text-[var(--accent)] shrink-0" />
                 <span>Operator, Co-op &amp; LGU Portal</span>
               </p>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Dispatcher OTP, Fleet Management &amp; City LGU Analytics login
+              <p className="text-[13px] text-[var(--ink-muted)] mt-0.5">
+                Dispatcher queue control, fleet &amp; City LGU Analytics
               </p>
             </div>
             <button
@@ -189,14 +189,14 @@ export const SettingsProfileModal: React.FC = () => {
                 closeSettingsModal();
                 navigateTo('/portal/login', 'Dispatcher');
               }}
-              className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl bg-[#EAF6F8] hover:bg-cyan-100 text-[#0A5A70] font-extrabold cursor-pointer shrink-0"
+              className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--brand-700)] text-white font-semibold cursor-pointer shrink-0"
             >
-              Open Portal
+              Open portal
             </button>
           </div>
 
           {/* Subtle Demo / Pitch Mode Toggle (OFF by default) */}
-          <div className="pt-3 border-t border-slate-200 space-y-3">
+          <div className="pt-3 border-t border-[var(--line)] space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-extrabold text-slate-800 flex items-center gap-1.5">

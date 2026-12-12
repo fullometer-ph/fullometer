@@ -89,23 +89,37 @@ export const ManualVehicleArrivalModal: React.FC<ManualVehicleArrivalModalProps>
 
           <div>
             <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-              Target Loading Bay
+              Target Jeepney Route
             </label>
-            <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-1.5">
-              {Array.from({ length: activeTerminal.total_loading_bays }, (_, i) => i + 1).map((b) => (
-                <button
-                  type="button"
-                  key={b}
-                  onClick={() => setBayNum(b)}
-                  className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer min-h-[44px] ${
-                    bayNum === b
-                      ? 'bg-cyan-600 text-white border-cyan-600 shadow-xs'
-                      : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-cyan-50'
-                  }`}
-                >
-                  Bay {b}
-                </button>
-              ))}
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-1.5">
+              {Array.from({ length: activeTerminal.total_loading_bays }, (_, i) => i + 1).map((b) => {
+                const routeLabel =
+                  selectedTerminalId === 'term-bauan-pob'
+                    ? b === 1
+                      ? 'Bauan – Batangas'
+                      : b === 2
+                      ? 'Lemery – Batangas'
+                      : 'Mabini – Batangas'
+                    : b === 1
+                    ? 'Batangas – Bauan'
+                    : b === 2
+                    ? 'Batangas – Lemery'
+                    : 'Batangas – Mabini';
+                return (
+                  <button
+                    type="button"
+                    key={b}
+                    onClick={() => setBayNum(b)}
+                    className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer min-h-[44px] ${
+                      bayNum === b
+                        ? 'bg-cyan-600 text-white border-cyan-600 shadow-xs'
+                        : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-cyan-50'
+                    }`}
+                  >
+                    {routeLabel}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

@@ -2,7 +2,7 @@
 
 export type UserRole = 'Commuter' | 'Dispatcher' | 'Coop_Admin' | 'LGU_Analyst' | 'System_Admin';
 
-export type VehicleType = 'Traditional_Jeepney' | 'Modern_Jeepney' | 'Provincial_Bus';
+export type VehicleType = 'Traditional_Jeepney' | 'Modern_Jeepney';
 
 export type DispatchStatus = 'Waiting_In_Holding' | 'Active_Boarding' | 'Next_In_Line' | 'Departed' | 'Cancelled';
 
@@ -128,8 +128,8 @@ export interface RouteStop {
 export interface Route {
   route_id: string;
   terminal_id: string;
-  route_code?: string; // e.g., "BW-02", "BW-04", "BW-05"
-  line_name?: string; // e.g., "West (BW) Line"
+  route_code?: string; // e.g., "Bauan – Batangas", "Lemery – Batangas", "Mabini – Batangas"
+  line_name?: string; // e.g., "Bauan – San Pascual – Batangas City Corridor"
   line_color?: string; // e.g., "#0066FF"
   is_passing_corridor?: boolean;
   passing_corridor_note?: string;
@@ -137,7 +137,7 @@ export interface Route {
   origin_name: string;
   destination_name: string;
   vehicle_type: VehicleType;
-  bus_company?: string; // e.g. "DLTBCo", "JAM Liner"
+  bus_company?: string; // optional operator name
   base_fare: number;
   student_discount_fare: number;
   estimated_transit_minutes: number;

@@ -17,6 +17,8 @@ import {
   User as FirebaseUser,
 } from 'firebase/auth';
 import {
+  Firestore,
+  initializeFirestore,
   getFirestore,
   doc,
   getDocFromServer,
@@ -37,7 +39,19 @@ export const firebaseConfig = {
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+function createFirestoreInstance(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      typeof window !== 'undefined' ? { experimentalForceLongPolling: true } : {},
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreInstance();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -99,12 +113,16 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function testConnection(): Promise<boolean> {
+export async function testConnection(retryCount = 0): Promise<boolean> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
+      if (retryCount < 1 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        return testConnection(retryCount + 1);
+      }
       console.error('Please check your Firebase configuration (client is offline).');
       return false;
     }

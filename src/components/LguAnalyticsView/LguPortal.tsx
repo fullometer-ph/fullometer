@@ -23,56 +23,56 @@ export const LguPortal: React.FC = () => {
   const heatmapMatrix = useMemo(() => buildLguHeatmapMatrix(hotspotsLive), [hotspotsLive]);
   const lastUpdatedLabel = formatLastUpdatedAgo(trafficUpdatedAtMs, currentTimeMs);
 
-  // Municipal Corridors & Congestion Heatmap Data (West BW Line / Palico-Balayan-Batangas Rd)
+  // Municipal Corridors & Congestion Heatmap Data (Bauan – San Pascual – Batangas City)
   const corridors = [
     {
       id: 'bauan-sanpascual',
-      name: 'BW-02 / BW-04 / BW-05: Manghinao Bridge — Bauan Plaza — San Pascual Palengke',
+      name: 'Bauan – Batangas: In front of BPI Bauan — Petron Bauan — San Pascual Public Market',
       congestionLevel: 'Critical',
       color: '#DC2626',
       accumulatedWaitMins: 16.5,
       hourlyCommuters: 5400,
       terminalsCount: 2,
-      bottleneck: 'San Pascual Palengke / WalterMart & Caltex San Pascual',
+      bottleneck: 'WalterMart San Pascual & San Pascual Public Market',
     },
     {
-      id: 'manghinao-transfer',
-      name: 'Manghinao Bridge Crossing (Mabini BW-05 & Lemery BW-04 Catch Basin)',
+      id: 'passing-lemery-mabini',
+      name: 'Passing Jeepney Split: Lemery – Batangas & Mabini – Batangas (Via Bauan & San Pascual)',
       congestionLevel: 'High',
       color: '#EF4444',
       accumulatedWaitMins: 12.8,
       hourlyCommuters: 4200,
-      terminalsCount: 1,
-      bottleneck: 'Manghinao Bridge Transfer Merge & Bauan Plaza',
+      terminalsCount: 2,
+      bottleneck: 'In front of BPI Bauan & Petron Bauan Roadside Pickup',
     },
     {
       id: 'bolbok-diversion',
-      name: 'Bolbok Diversion Road — Batangas Grand Central Terminal Transfer Hub',
+      name: 'Across Diversion Road (Bolbok) — Shell Lawas & BatStateU Pablo Borbon Corridor',
       congestionLevel: 'Moderate',
       color: '#F59E0B',
       accumulatedWaitMins: 9.4,
       hourlyCommuters: 4800,
       terminalsCount: 2,
-      bottleneck: 'Bolbok Diversion Road Transfer Crossing',
+      bottleneck: 'Diversion Road (Bolbok) Transfer Crossing',
     },
     {
       id: 'calicanto-lawas-bayan',
-      name: 'Caedo (Calicanto) — WalterMart Lawas — Traders — BDO / Jollibee Batangas',
+      name: 'Caedo Commercial Center — WalterMart Lawas — Nuciti Central — Baymall / Jollibee',
       congestionLevel: 'Moderate',
       color: '#F59E0B',
       accumulatedWaitMins: 10.2,
       hourlyCommuters: 3600,
       terminalsCount: 1,
-      bottleneck: 'Caedo / WalterMart Lawas & Rizal Ave Commercial Strip',
+      bottleneck: 'WalterMart Lawas / Shell Lawas & Rizal Ave. Unloading',
     },
   ];
 
-  // Origin-Destination flow matrix (West BW Line)
+  // Origin-Destination flow matrix (Bauan – San Pascual – Batangas City)
   const odMatrix = [
-    { origin: 'Bauan Plaza / Manghinao Bridge (BW-02)', dest: 'Batangas Grand Central Terminal (via Bolbok Diversion)', volume: 8200, share: '41%', peak: '6:30 AM - 8:30 AM' },
-    { origin: 'Bauan Plaza / San Pascual Palengke (BW-02)', dest: 'BDO / Metrobank / Jollibee Batangas (Rizal Ave.)', volume: 5600, share: '28%', peak: '7:00 AM - 9:00 AM' },
-    { origin: 'Manghinao Bridge (BW-04 / BW-05 Passing)', dest: 'Caedo / WalterMart Lawas / Traders Batangas', volume: 3900, share: '19%', peak: '7:30 AM - 9:00 AM / 5:00 PM' },
-    { origin: 'BDO / Jollibee Batangas & Grand Terminal', dest: 'Bauan Plaza → Manghinao Bridge (Reverse Leg)', volume: 2400, share: '12%', peak: '5:00 PM - 7:30 PM' },
+    { origin: 'In front of BPI Bauan / Bauan Plaza (Bauan – Batangas)', dest: 'Baymall / Jollibee (Rizal Avenue, Batangas City)', volume: 8200, share: '41%', peak: '6:30 AM - 8:30 AM' },
+    { origin: 'In front of BPI Bauan & San Pascual (Lemery – Batangas)', dest: 'Shell Lawas Terminal (across WalterMart Lawas)', volume: 5600, share: '28%', peak: '7:00 AM - 9:00 AM' },
+    { origin: 'Bauan & San Pascual Public Market (Mabini – Batangas)', dest: 'Total Gas Station / Near BatStateU Pablo Borbon', volume: 3900, share: '19%', peak: '7:30 AM - 9:00 AM / 5:00 PM' },
+    { origin: 'Rizal Ave., Shell Lawas & BatStateU PB (Return)', dest: 'San Pascual & BPI Bauan / Bauan Plaza', volume: 2400, share: '12%', peak: '5:00 PM - 7:30 PM' },
   ];
 
   const handleExportData = () => {
@@ -127,7 +127,7 @@ export const LguPortal: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `BW_Corridor_Weekly_Congestion_${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `Bauan_Batangas_Corridor_Weekly_Congestion_${new Date().toISOString().split('T')[0]}.csv`;
     link.click();
   };
 
@@ -259,7 +259,7 @@ export const LguPortal: React.FC = () => {
           <div>
             <h3 className="text-base sm:text-lg font-black text-cyan-950 flex items-center gap-2">
               <Clock className="w-5 h-5 text-cyan-700 shrink-0" />
-              <span>Time-of-Day Bottleneck Heatmap (8 BW Hotspots)</span>
+              <span>Time-of-Day Bottleneck Heatmap (Corridor Hotspots)</span>
             </h3>
             <p className="text-xs text-slate-500">
               Recurring rush-hour severity matrix (0–100 score) from {trafficSnapshots.length} logged snapshots · Updated {lastUpdatedLabel}

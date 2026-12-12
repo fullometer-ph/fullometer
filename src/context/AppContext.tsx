@@ -105,6 +105,7 @@ const FAV_ROUTES_STORAGE_KEY = 'fullometer_fav_routes_v1';
 const FAV_STOPS_STORAGE_KEY = 'fullometer_fav_stops_v1';
 const ACTIVE_RIDE_STORAGE_KEY = 'fullometer_active_ride_v1';
 const LANG_STORAGE_KEY = 'fullometer_lang_v1';
+const THEME_STORAGE_KEY = 'fullometer_theme_v1';
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'pamadiaaa1@gmail.com';
 
@@ -343,11 +344,14 @@ interface AppContextType {
   // Computed & Composites
   routeComposites: RouteQueueComposite[];
 
-  // Persistent UI Navigation State & Language
+  // Persistent UI Navigation State, Theme & Language
+  theme: 'light' | 'dark';
+  setTheme: (theme: 'light' | 'dark') => void;
+  toggleTheme: () => void;
   language: AppLanguage;
   setLanguage: (lang: AppLanguage) => void;
-  commuterTab: 'rides' | 'map' | 'hotspots' | 'favorites';
-  setCommuterTab: (tab: 'rides' | 'map' | 'hotspots' | 'favorites') => void;
+  commuterTab: 'rides' | 'routes' | 'map' | 'saved';
+  setCommuterTab: (tab: 'rides' | 'routes' | 'map' | 'saved') => void;
   commuterViewMode: 'list' | 'map';
   setCommuterViewMode: (mode: 'list' | 'map') => void;
   selectedMapBay: number | null;
@@ -502,18 +506,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     {
       id: 'sms-1',
       phone: '+639189876543',
-      raw_text: 'PUNO BW02-107',
+      raw_text: 'PUNO BBJ-107',
       parsed_status: 'Puno',
-      parsed_identifier: 'BW02-107',
+      parsed_identifier: 'BBJ-107',
       is_success: true,
       timestamp: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
     },
     {
       id: 'sms-2',
       phone: '+639192223344',
-      raw_text: 'KALAHATI BW02-042 BAY 1',
+      raw_text: 'KALAHATI BBJ-042 BAUAN',
       parsed_status: 'Kalahati',
-      parsed_identifier: 'BW02-042',
+      parsed_identifier: 'BBJ-042',
       is_success: true,
       timestamp: new Date(Date.now() - 1000 * 60 * 10).toISOString(),
     },
@@ -537,10 +541,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
-  const [commuterTab, setCommuterTabState] = useState<'rides' | 'map' | 'hotspots' | 'favorites'>('rides');
+  const [theme, setThemeState] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      return saved === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+    }
+  }, [theme]);
+
+  const setTheme = useCallback((next: 'light' | 'dark') => {
+    setThemeState(next);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const [commuterTab, setCommuterTabState] = useState<'rides' | 'routes' | 'map' | 'saved'>('rides');
   const [commuterViewMode, setCommuterViewModeState] = useState<'list' | 'map'>('list');
 
-  const setCommuterTab = useCallback((tab: 'rides' | 'map' | 'hotspots' | 'favorites') => {
+  const setCommuterTab = useCallback((tab: 'rides' | 'routes' | 'map' | 'saved') => {
     setCommuterTabState(tab);
     setCommuterViewModeState(tab === 'map' ? 'map' : 'list');
   }, []);
@@ -1520,7 +1560,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           applicantName,
           requestedRole: params.requestedRole,
           assignedTerminalId: params.assignedTerminalId.slice(0, 64),
-          organization: params.organization.trim().slice(0, 120) || 'BW Line Operations',
+          organization: params.organization.trim().slice(0, 120) || 'Bauan – Batangas Corridor Ops',
           notes: (params.notes || '').trim().slice(0, 300),
           status: 'pending' as const,
           createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
@@ -1716,7 +1756,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!firebaseUser && !pitchModeEnabled) {
         setLoginModalRole('Commuter');
         setIsLoginModalOpen(true);
-        pushToast('Sign in to save your favorite BW Line routes.', 'info');
+        pushToast('Sign in to save your favorite jeepney routes.', 'info');
         playChime('click');
         return;
       }
@@ -2197,7 +2237,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const remainingSec = Math.ceil((REPORT_COOLDOWN_MS - elapsed) / 1000);
           return {
             success: false,
-            message: `3-minute cooldown active: wait ${Math.floor(remainingSec / 60)}m ${remainingSec % 60}s before updating this bay again.`,
+            message: `3-minute cooldown active: wait ${Math.floor(remainingSec / 60)}m ${remainingSec % 60}s before updating this route again.`,
           };
         }
       }
@@ -2390,7 +2430,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         triggerHaptic(15);
         playChime('report');
-        pushToast(`Thanks! Reported ${occupancy} on ${routeMeta?.route_code || 'BW-02'}`, 'success');
+        pushToast(`Thanks! Reported ${occupancy} on ${routeMeta?.route_code || 'Bauan – Batangas'}`, 'success');
       } else {
         playChime('bell');
         pushToast('Outlier report marked unverified to protect consensus.', 'warning');
@@ -2518,9 +2558,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         terminal_id: targetQ.terminal_id,
         bay_number: targetQ.bay_number,
         plate_number: vehicleMeta?.plate_number || 'DXA-0000',
-        body_number: vehicleMeta?.body_number?.split('(')[0]?.trim() || routeMeta?.route_code || 'BW-02',
-        route_code: routeMeta?.route_code || 'BW-02',
-        route_name: routeMeta?.route_name || 'West (BW) Line',
+        body_number: vehicleMeta?.body_number?.split('(')[0]?.trim() || routeMeta?.route_code || 'Bauan – Batangas',
+        route_code: routeMeta?.route_code || 'Bauan – Batangas',
+        route_name: routeMeta?.route_name || 'Bauan – Batangas Corridor',
         max_capacity: vehicleMeta?.max_passenger_capacity || 18,
         boarded_at: nowIso,
         last_confirmed_at: nowIso,
@@ -2884,12 +2924,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let targetQueue: Queue_Entry | undefined;
 
       for (const v of vehicles) {
+        const shortBody = v.body_number.split('(')[0].trim().toUpperCase();
         if (
           clean.includes(v.body_number.toUpperCase()) ||
+          clean.includes(shortBody) ||
           clean.includes(v.plate_number.replace('-', '').toUpperCase()) ||
           clean.includes(v.plate_number.toUpperCase())
         ) {
-          parsedIdentifier = v.body_number;
+          parsedIdentifier = shortBody;
           targetQueue = queues.find(
             (q) => q.vehicle_id === v.vehicle_id && q.dispatch_status === 'Active_Boarding'
           );
@@ -2898,16 +2940,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       if (!targetQueue) {
-        const bayMatch = clean.match(/BAY\s*(\d+)/i);
-        if (bayMatch) {
-          const bayNum = parseInt(bayMatch[1], 10);
-          parsedIdentifier = `Bay ${bayNum}`;
+        const routeMatch = clean.match(/ROUTE\s*(\d+)/i) || clean.match(/BAY\s*(\d+)/i);
+        if (routeMatch) {
+          const slotNum = parseInt(routeMatch[1], 10);
+          const matchedRoute = routes.find(
+            (r) =>
+              r.terminal_id === selectedTerminalId &&
+              queues.some((q) => q.route_id === r.route_id && q.bay_number === slotNum)
+          );
+          parsedIdentifier = matchedRoute?.route_code || `Route ${slotNum}`;
           targetQueue = queues.find(
             (q) =>
               q.terminal_id === selectedTerminalId &&
-              q.bay_number === bayNum &&
+              q.bay_number === slotNum &&
               q.dispatch_status === 'Active_Boarding'
           );
+        } else {
+          const signboardKeywords: Array<{ kw: string; slot: number; label: string }> = [
+            { kw: 'LEMERY', slot: 2, label: 'Lemery – Batangas' },
+            { kw: 'MABINI', slot: 3, label: 'Mabini – Batangas' },
+            { kw: 'BAUAN', slot: 1, label: 'Bauan – Batangas' },
+          ];
+          const foundKeyword = signboardKeywords.find((k) => clean.includes(k.kw));
+          if (foundKeyword) {
+            parsedIdentifier = foundKeyword.label;
+            targetQueue = queues.find(
+              (q) =>
+                q.terminal_id === selectedTerminalId &&
+                q.bay_number === foundKeyword.slot &&
+                q.dispatch_status === 'Active_Boarding'
+            );
+          }
         }
       }
 
@@ -2944,7 +3007,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         errorReason = !parsedStatus
           ? 'Missing keyword (Use: PUNO, KALAHATI, or MALUWAG)'
-          : 'Could not match vehicle body/plate number or active bay number';
+          : 'Could not match vehicle body/plate number or active signboard route';
       }
 
       const newSms: SmsMessage = {
@@ -2966,7 +3029,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : `SMS Error: ${errorReason}`,
       };
     },
-    [vehicles, queues, selectedTerminalId, playChime]
+    [vehicles, queues, routes, selectedTerminalId, playChime]
   );
 
   const [claimedVouchers, setClaimedVouchers] = useState<string[]>([]);
@@ -3051,28 +3114,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           'q-bau-01': { pax: 10, etaMins: 6 },
           'q-bau-03': { pax: 8, etaMins: 7 },
           'q-bau-05': { pax: 5, etaMins: 8 },
-          'q-bau-07': { pax: 22, etaMins: 6 },
           'q-bat-01': { pax: 9, etaMins: 6 },
           'q-bat-02': { pax: 6, etaMins: 8 },
-          'q-bat-03': { pax: 24, etaMins: 7 },
+          'q-bat-03': { pax: 8, etaMins: 7 },
         },
         rush_hour: {
           'q-bau-01': { pax: 19, etaMins: 2 },
           'q-bau-03': { pax: 17, etaMins: 1 },
           'q-bau-05': { pax: 14, etaMins: 2 },
-          'q-bau-07': { pax: 43, etaMins: 2 },
           'q-bat-01': { pax: 18, etaMins: 2 },
           'q-bat-02': { pax: 15, etaMins: 3 },
-          'q-bat-03': { pax: 44, etaMins: 2 },
+          'q-bat-03': { pax: 14, etaMins: 2 },
         },
         transfer_peak: {
           'q-bau-01': { pax: 20, etaMins: 2 },
-          'q-bau-03': { pax: 11, etaMins: 5 },
-          'q-bau-05': { pax: 12, etaMins: 3 },
-          'q-bau-07': { pax: 45, etaMins: 2 },
-          'q-bat-01': { pax: 20, etaMins: 1.5 },
-          'q-bat-02': { pax: 9, etaMins: 5 },
-          'q-bat-03': { pax: 46, etaMins: 2 },
+          'q-bau-03': { pax: 12, etaMins: 4 },
+          'q-bau-05': { pax: 13, etaMins: 3 },
+          'q-bat-01': { pax: 20, etaMins: 2 },
+          'q-bat-02': { pax: 10, etaMins: 5 },
+          'q-bat-03': { pax: 12, etaMins: 3 },
         },
       };
       const targets = presetTargets[preset];
@@ -3128,23 +3188,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const now = Date.now();
     const etaOffsetsMins: Record<string, number> = {
       'q-bau-01': 5,
-      'q-bau-02': 12,
-      'q-bau-02b': 19,
+      'q-bau-02': 11,
+      'q-bau-02b': 18,
       'q-bau-03': 2,
-      'q-bau-04': 10,
-      'q-bau-04b': 17,
-      'q-bau-05': 8,
-      'q-bau-06': 14,
-      'q-bau-06b': 21,
-      'q-bau-07': 6,
-      'q-bau-08': 15,
+      'q-bau-04': 9,
+      'q-bau-04b': 16,
+      'q-bau-05': 6,
+      'q-bau-06': 13,
+      'q-bau-06b': 20,
       'q-bat-01': 5,
       'q-bat-01b': 11,
-      'q-bat-01c': 18,
       'q-bat-02': 7,
       'q-bat-02b': 14,
-      'q-bat-03': 9,
-      'q-bat-03b': 18,
+      'q-bat-03': 8,
+      'q-bat-03b': 16,
     };
 
     setLocalQueues(
@@ -3328,7 +3385,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         let pool = activeList;
         if (simulationPreset === 'transfer_peak') {
           const transferFocused = activeList.filter(
-            (q) => q.bay_number === 1 || q.bay_number === 4 || q.terminal_id === 'term-batangas-grand'
+            (q) => q.bay_number === 1 || q.bay_number === 3 || q.terminal_id === 'term-batangas-grand'
           );
           if (transferFocused.length > 0 && Math.random() < 0.72) pool = transferFocused;
         }
@@ -3421,20 +3478,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           );
         }
 
-        const isBus = veh?.vehicle_type === 'Provincial_Bus';
         const stepSize =
           simulationPreset === 'rush_hour'
-            ? isBus
-              ? 4
-              : 2
+            ? 2
             : simulationPreset === 'transfer_peak'
-            ? isBus
-              ? 3
-              : target.bay_number === 1
+            ? target.bay_number === 1
               ? 2
               : 1
-            : isBus
-            ? 2
             : 1;
 
         const nextCount = Math.min(max, target.current_passenger_count + stepSize);
@@ -3642,6 +3692,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addNewVehicleToQueue,
         sendSmsCommand,
         routeComposites,
+        theme,
+        setTheme,
+        toggleTheme,
         language,
         setLanguage,
         commuterTab,

@@ -63,12 +63,11 @@ export const CoopDashboard: React.FC = () => {
     { hour: '9 PM', demand: 130, supply: 140 },
   ];
 
-  // Bay average wait times (Bauan Plaza Terminal -> Batangas City West BW Line)
+  // Route average wait times (BPI Bauan / San Pascual -> Batangas City)
   const bayWaitTimes = [
-    { bay: 'Bay 1 (BW-02 Grand Terminal)', wait: 7.2, color: '#10B981' },
-    { bay: 'Bay 2 (BW-02 Bayan / Rizal Ave)', wait: 8.8, color: '#10B981' },
-    { bay: 'Bay 3 (BW-05/04 Mabini–Lemery Passing)', wait: 10.4, color: '#F59E0B' },
-    { bay: 'Bay 4 (BW-04 Lemery Passing Bus)', wait: 6.1, color: '#10B981' },
+    { bay: 'Bauan – Batangas (BPI Bauan Origin)', wait: 7.2, color: '#10B981' },
+    { bay: 'Lemery – Batangas (Passing · Shell Lawas)', wait: 9.8, color: '#F59E0B' },
+    { bay: 'Mabini – Batangas (Passing · BatStateU Total)', wait: 8.4, color: '#10B981' },
   ];
 
   // Export CSV Handler
@@ -252,7 +251,7 @@ export const CoopDashboard: React.FC = () => {
                     Hourly Passenger Demand vs Fleet Supply
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Calculated rush hour surge curves across terminal loading bays
+                    Calculated rush hour surge curves across corridor loading points
                   </p>
                 </div>
 
@@ -307,16 +306,16 @@ export const CoopDashboard: React.FC = () => {
 
               <div className="p-3 rounded-xl bg-cyan-50 border border-cyan-200 text-xs text-cyan-950 flex items-center justify-between">
                 <span>
-                  💡 <strong>Co-op Recommendation:</strong> Dispatch 2 extra BW-02 Modern Jeepney units to Bay 1 &amp; Bay 2 at 5:00 PM to ease commuter surge between San Pascual Palengke and Bolbok Diversion Road.
+                  💡 <strong>Co-op Recommendation:</strong> Dispatch 2 extra Bauan – Batangas jeepney units from BPI Bauan at 5:00 PM to ease commuter surge between San Pascual Public Market and Across Diversion Road (Bolbok).
                 </span>
               </div>
             </div>
 
-            {/* Chart 2: Average wait times per terminal bay */}
+            {/* Chart 2: Average wait times per route */}
             <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
               <div>
                 <h3 className="font-extrabold text-sm sm:text-base text-cyan-950">
-                  Avg Terminal Bay Wait Times
+                  Avg Route Wait Times
                 </h3>
                 <p className="text-xs text-slate-500">Target benchmark: under 10 minutes</p>
               </div>
@@ -345,8 +344,8 @@ export const CoopDashboard: React.FC = () => {
               </div>
 
               <div className="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
-                <span>Fastest: Bay 4 (6.1m)</span>
-                <span>Peak delay: Bay 3 (10.4m)</span>
+                <span>Fastest: Bauan – Batangas (7.2m)</span>
+                <span>Peak delay: Lemery – Batangas (9.8m)</span>
               </div>
             </div>
           </div>
@@ -357,7 +356,7 @@ export const CoopDashboard: React.FC = () => {
               <div>
                 <h3 className="font-extrabold text-sm sm:text-base text-cyan-950 flex items-center gap-2">
                   <Activity className="w-4 h-4 text-cyan-700 shrink-0" />
-                  <span>BW Line Route Delay Report (Per Route &amp; Per Day)</span>
+                  <span>Corridor Route Delay Report (Per Route &amp; Per Day)</span>
                 </h3>
                 <p className="text-xs text-slate-500">
                   Live corridor traffic delay &amp; 7-day operational profile · Updated{' '}
@@ -536,7 +535,7 @@ export const CoopDashboard: React.FC = () => {
                           {veh?.body_number || 'PUV'} ({veh?.plate_number})
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-semibold text-[10px]">
-                          Bay {q.bay_number}
+                          {rt?.route_code || 'Corridor'}
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
@@ -558,7 +557,7 @@ export const CoopDashboard: React.FC = () => {
                       <span className="text-[10px] text-slate-400">
                         {q.departed_at
                           ? `Departed at ${new Date(q.departed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                          : 'In Bay'}
+                          : 'Boarding'}
                       </span>
                     </div>
                   </div>

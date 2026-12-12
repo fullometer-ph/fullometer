@@ -1,32 +1,32 @@
 import { RouteStop } from '../types';
 import {
-  BAUAN_TO_BATANGAS_STOPS,
-  BATANGAS_TO_BAUAN_STOPS,
-  BAUAN_TO_GRAND_TERMINAL_STOPS,
-  GRAND_TERMINAL_TO_BAUAN_STOPS,
+  BAUAN_BATANGAS_STOPS,
+  BATANGAS_BAUAN_RETURN_STOPS,
+  LEMERY_BATANGAS_STOPS,
+  MABINI_BATANGAS_STOPS,
 } from '../data/mockData';
 
-export const OFFLINE_CORRIDOR_STOPS_KEY = 'fullometer_bw_offline_stops_v6';
+export const OFFLINE_CORRIDOR_STOPS_KEY = 'fullometer_corridor_stops_v7';
 
 export interface OfflineCorridorSnapshot {
   version: number;
   updatedAt: number;
-  outboundBayanStops: RouteStop[];
-  returnBayanStops: RouteStop[];
-  outboundGrandStops: RouteStop[];
-  returnGrandStops: RouteStop[];
+  outboundBauanStops: RouteStop[];
+  outboundLemeryStops: RouteStop[];
+  outboundMabiniStops: RouteStop[];
+  returnBauanStops: RouteStop[];
   bolbokTransferGuidance: string;
 }
 
 const DEFAULT_SNAPSHOT: OfflineCorridorSnapshot = {
-  version: 5,
+  version: 7,
   updatedAt: Date.now(),
-  outboundBayanStops: BAUAN_TO_BATANGAS_STOPS,
-  returnBayanStops: BATANGAS_TO_BAUAN_STOPS,
-  outboundGrandStops: BAUAN_TO_GRAND_TERMINAL_STOPS,
-  returnGrandStops: GRAND_TERMINAL_TO_BAUAN_STOPS,
+  outboundBauanStops: BAUAN_BATANGAS_STOPS,
+  outboundLemeryStops: LEMERY_BATANGAS_STOPS,
+  outboundMabiniStops: MABINI_BATANGAS_STOPS,
+  returnBauanStops: BATANGAS_BAUAN_RETURN_STOPS,
   bolbokTransferGuidance:
-    'Alight near Diversion Road (Q3C2+7GR) / Q2CX+RW3 to catch a connecting jeepney to Batangas Grand Central Terminal.',
+    'Alight across Diversion Road (Bolbok) for connecting jeepneys toward Batangas Grand Central Terminal or BatStateU Pablo Borbon.',
 };
 
 export function persistOfflineCorridorStops(): OfflineCorridorSnapshot {
@@ -57,11 +57,13 @@ export function loadOfflineCorridorStops(): OfflineCorridorSnapshot {
     const parsed = JSON.parse(raw) as OfflineCorridorSnapshot;
     if (
       parsed &&
-      parsed.version === 5 &&
-      Array.isArray(parsed.outboundBayanStops) &&
-      parsed.outboundBayanStops.length === 14 &&
-      Array.isArray(parsed.returnBayanStops) &&
-      parsed.returnBayanStops.length === 16
+      parsed.version === 7 &&
+      Array.isArray(parsed.outboundBauanStops) &&
+      parsed.outboundBauanStops.length === 10 &&
+      Array.isArray(parsed.outboundLemeryStops) &&
+      parsed.outboundLemeryStops.length === 9 &&
+      Array.isArray(parsed.outboundMabiniStops) &&
+      parsed.outboundMabiniStops.length === 7
     ) {
       return parsed;
     }

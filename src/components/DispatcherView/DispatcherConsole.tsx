@@ -41,6 +41,20 @@ export const DispatcherConsole: React.FC = () => {
   const isActiveBayHeld = heldBayNumbers.includes(activeBayNumber);
   const lastTrafficAgo = formatLastUpdatedAgo(trafficUpdatedAtMs, currentTimeMs);
 
+  const signboardBySlot: Record<number, string> =
+    activeTerminal.terminal_id === 'term-bauan-pob'
+      ? {
+          1: 'Bauan – Batangas',
+          2: 'Lemery – Batangas',
+          3: 'Mabini – Batangas',
+        }
+      : {
+          1: 'Batangas – Bauan',
+          2: 'Batangas – Lemery',
+          3: 'Batangas – Mabini',
+        };
+  const activeRouteLabel = signboardBySlot[activeBayNumber] || 'Bauan – Batangas';
+
   return (
     <div className="space-y-5">
       {/* Dispatcher Command Header Bar (Prompt Section 3B) */}
@@ -59,7 +73,7 @@ export const DispatcherConsole: React.FC = () => {
               {activeTerminal.name}
             </h2>
             <p className="text-xs sm:text-sm text-cyan-100">
-              Active Loading Bay Queue Operations &amp; Real-Time Fleet Turnover
+              Active Jeepney Route Queue Operations &amp; Real-Time Fleet Turnover
             </p>
           </div>
 
@@ -90,10 +104,10 @@ export const DispatcherConsole: React.FC = () => {
           </div>
         </div>
 
-        {/* Active Bay Selector Pills */}
+        {/* Active Route Signboard Selector Pills */}
         <div className="mt-4 pt-3 border-t border-cyan-700/80 flex items-center gap-2 overflow-x-auto no-scrollbar">
           <span className="text-xs font-bold text-cyan-200 whitespace-nowrap mr-1">
-            Active Loading Bay:
+            Active Route:
           </span>
           {Array.from({ length: activeTerminal.total_loading_bays }, (_, i) => i + 1).map((bay) => {
             const isSelected = activeBayNumber === bay;
@@ -111,7 +125,7 @@ export const DispatcherConsole: React.FC = () => {
                     : 'bg-cyan-900/70 text-cyan-100 hover:bg-cyan-700 hover:text-white border border-cyan-700'
                 }`}
               >
-                <span>BAY {bay}</span>
+                <span>{signboardBySlot[bay] || `Route ${bay}`}</span>
                 {isHeld && (
                   <span className="px-1.5 py-0.5 rounded bg-red-500 text-white text-[9px] font-black">
                     HELD
@@ -144,7 +158,7 @@ export const DispatcherConsole: React.FC = () => {
                   </span>
                 </div>
                 <h3 className="text-sm font-black text-red-950 mt-1">
-                  Heavy Corridor Congestion Detected — Hold or Stagger Bay {activeBayNumber} Dispatches
+                  Heavy Corridor Congestion Detected — Hold or Stagger {activeRouteLabel} Dispatches
                 </h3>
                 <p className="text-xs text-red-900 mt-0.5">
                   Bottleneck: <strong>{redSegments[0].label}</strong> ({redSegments[0].speedKph} km/h · +
@@ -161,7 +175,7 @@ export const DispatcherConsole: React.FC = () => {
                   className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <PlayCircle className="w-4 h-4 shrink-0" />
-                  <span>Release Bay {activeBayNumber} Units</span>
+                  <span>Release {activeRouteLabel} Units</span>
                 </button>
               ) : (
                 <button
@@ -170,7 +184,7 @@ export const DispatcherConsole: React.FC = () => {
                   className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <PauseCircle className="w-4 h-4 shrink-0" />
-                  <span>Hold Bay {activeBayNumber} Dispatch</span>
+                  <span>Hold {activeRouteLabel} Dispatch</span>
                 </button>
               )}
             </div>
@@ -192,7 +206,7 @@ export const DispatcherConsole: React.FC = () => {
           <div className="flex items-center gap-2 text-emerald-900 font-bold">
             <Activity className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>
-              All BW corridor segments flowing normal/moderate · Traffic updated {lastTrafficAgo}
+              All Bauan – Batangas corridor segments flowing normal/moderate · Traffic updated {lastTrafficAgo}
             </span>
           </div>
           {isActiveBayHeld && (
@@ -202,7 +216,7 @@ export const DispatcherConsole: React.FC = () => {
               className="px-3 py-1.5 min-h-[38px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
             >
               <PlayCircle className="w-4 h-4 shrink-0" />
-              <span>Release Held Bay {activeBayNumber}</span>
+              <span>Release Held {activeRouteLabel}</span>
             </button>
           )}
         </div>

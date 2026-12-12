@@ -38,8 +38,8 @@ const PRESET_OPTIONS: Array<{
   },
   {
     id: 'transfer_peak',
-    label: 'Grand Terminal Transfer Peak',
-    desc: 'Bolbok & Bay 1/4 surge',
+    label: 'Bolbok & BPI Bauan Peak',
+    desc: 'Bolbok & San Pascual surge',
     icon: <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />,
   },
 ];
@@ -167,7 +167,7 @@ export const SimulateTickerControls: React.FC = () => {
             {/* Quick Corridor Simulation Presets */}
             <div className="pt-2 border-t border-cyan-800/80 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-semibold text-white">West (BW) Corridor Presets</p>
+                <p className="font-semibold text-white">Bauan – Batangas Corridor Presets</p>
                 <span className="text-[10px] font-bold text-cyan-300 uppercase">
                   {PRESET_OPTIONS.find((p) => p.id === simulationPreset)?.label}
                 </span>
@@ -207,7 +207,7 @@ export const SimulateTickerControls: React.FC = () => {
               <div className="min-w-0">
                 <p className="font-semibold text-white">Live Crowd Simulation</p>
                 <p className="text-[10px] text-cyan-200/80 truncate">
-                  Cycles boarding, departures &amp; bay queue
+                  Cycles boarding, departures &amp; route queue
                 </p>
               </div>
 

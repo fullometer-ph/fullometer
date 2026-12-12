@@ -77,17 +77,30 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
   const maxCap = activeVehicle?.max_passenger_capacity || 18;
   const currentCount = activeQueue?.current_passenger_count || 0;
   const currentStatus = activeQueue?.current_occupancy_status || 'Maluwag';
+  const signboardLabel =
+    activeRoute?.route_code ||
+    (selectedTerminalId === 'term-bauan-pob'
+      ? activeBayNumber === 1
+        ? 'Bauan – Batangas'
+        : activeBayNumber === 2
+        ? 'Lemery – Batangas'
+        : 'Mabini – Batangas'
+      : activeBayNumber === 1
+      ? 'Batangas – Bauan'
+      : activeBayNumber === 2
+      ? 'Batangas – Lemery'
+      : 'Batangas – Mabini');
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5">
-      {/* COLUMN 1: BOARDING NOW (ACTIVE BAY) */}
+      {/* COLUMN 1: BOARDING NOW */}
       <div className="bg-white rounded-2xl border-2 border-cyan-500/40 p-4 sm:p-5 shadow-sm space-y-4 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <span className="h-3 w-3 rounded-full bg-emerald-500 animate-pulse" />
               <h3 className="font-extrabold text-sm text-cyan-950 uppercase tracking-wider">
-                1. Boarding Now (Bay {activeBayNumber})
+                1. Boarding Now ({signboardLabel})
               </h3>
             </div>
             {activeQueue && <OccupancyBadge status={currentStatus} size="sm" />}
@@ -96,13 +109,13 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
           {isEmergencyPaused && (
             <div className="my-3 p-3 rounded-xl bg-red-100 border border-red-300 text-red-900 text-xs font-bold flex items-center gap-2">
               <AlertOctagon className="w-4 h-4 text-red-600 shrink-0" />
-              <span>EMERGENCY PAUSED: Passenger loading temporarily halted on this bay.</span>
+              <span>EMERGENCY PAUSED: Passenger loading temporarily halted on this route.</span>
             </div>
           )}
 
           {isBayHeld && (
             <div className="my-3 p-3 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold flex items-center justify-between gap-2">
-              <span>TRAFFIC HOLD: Bay {activeBayNumber} unit held due to red corridor segment.</span>
+              <span>TRAFFIC HOLD: {signboardLabel} unit held due to red corridor segment.</span>
               <button
                 type="button"
                 onClick={() => releaseHeldBay(activeBayNumber)}
@@ -219,7 +232,7 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
           ) : (
             <div className="py-12 text-center text-slate-400 space-y-2">
               <Bus className="w-10 h-10 mx-auto text-slate-300" />
-              <p className="font-bold text-sm">No vehicle currently boarding at Bay {activeBayNumber}</p>
+              <p className="font-bold text-sm">No vehicle currently boarding on {signboardLabel}</p>
               <p className="text-xs">Call a vehicle from "Next in Line" or "Holding Queue".</p>
             </div>
           )}
@@ -266,12 +279,12 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
                 </p>
 
                 <p className="text-xs text-slate-600">
-                  Route: {nextRoute?.route_name || 'Standard Bay Route'}
+                  Route: {nextRoute?.route_name || 'Standard Corridor Route'}
                 </p>
 
                 <div className="pt-2 flex items-center justify-between text-xs text-amber-800 font-semibold border-t border-amber-200/80">
                   <span className="flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5" /> Est. Bay In: 2 mins
+                    <Clock className="w-3.5 h-3.5" /> Est. Departure In: 2 mins
                   </span>
                   <span>Max Cap: {nextVehicle.max_passenger_capacity}</span>
                 </div>
@@ -300,7 +313,7 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
             className="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer min-h-[46px]"
           >
             <PhoneCall className="w-3.5 h-3.5" />
-            <span>Call to Bay Immediately</span>
+            <span>Call to Loading Area Immediately</span>
           </button>
         )}
       </div>
@@ -339,7 +352,7 @@ export const QueueKanban: React.FC<QueueKanbanProps> = ({ onOpenArrivalModal }) 
                           #{idx + 1} {veh?.body_number || 'PUV'}
                         </span>
                         <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded-sm">
-                          Bay {hq.bay_number}
+                          {rt?.route_code || signboardLabel}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 truncate">{veh?.plate_number} • {veh?.driver_name}</p>

@@ -23,6 +23,7 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
     submitOccupancyReport,
     submitActiveRideOccupancy,
     activeRide,
+    boardVehicle,
     isInsideTerminalGeofence,
     distanceToTerminalMeters,
     currentUser,
@@ -109,33 +110,24 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs">
-      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl text-[#1E293B] max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain animate-in slide-in-from-bottom duration-200">
+      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6 shadow-2xl text-[var(--ink)] max-h-[90dvh] overflow-y-auto no-scrollbar overscroll-contain animate-in slide-in-from-bottom duration-200">
         <div className="sm:hidden pb-3 flex justify-center">
-          <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+          <div className="w-10 h-1.5 rounded-full bg-[var(--line)]" />
         </div>
         {/* Header */}
-        <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+        <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--line)]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
-              <span className="px-2 py-0.5 rounded-md bg-cyan-600 text-white text-[10px] font-extrabold uppercase">
-                Crowdsource Report
+              <span className="px-2 py-0.5 rounded-md bg-[var(--brand-700)] text-white text-[12px] font-semibold">
+                Seat report
               </span>
-              <span className="text-xs font-semibold text-slate-500">
-                Bay {activeQ?.bay_number || 1}
+              <span className="text-[12px] font-semibold text-[var(--ink-muted)]">
+                {route.route_code || 'Jeepney route'}
               </span>
-              {route.is_passing_corridor ? (
-                <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-950 border border-amber-300 text-[10px] font-black uppercase">
-                  Passing Route (Pre-Loaded)
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-md bg-cyan-50 text-cyan-900 border border-cyan-200 text-[10px] font-bold uppercase">
-                  Direct Origin Bay
-                </span>
-              )}
             </div>
-            <h2 className="text-lg font-bold text-cyan-950">{route.route_name}</h2>
-            <p className="text-xs text-slate-500">
-              Vehicle: {activeVeh?.body_number || 'PUV'} ({activeVeh?.plate_number || 'N/A'})
+            <h2 className="text-[20px] font-bold text-[var(--ink)]">{route.route_name}</h2>
+            <p className="text-[14px] text-[var(--ink-muted)]">
+              {activeVeh?.body_number || 'PUV'} · {activeVeh?.plate_number || 'N/A'}
             </p>
           </div>
 
@@ -143,7 +135,7 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close report modal"
-            className="min-h-[44px] min-w-[44px] rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition flex items-center justify-center shrink-0 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -164,86 +156,105 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
             <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>
-                <strong>GPS Verified:</strong> You are within {distanceToTerminalMeters}m of the loading bay.
+                <strong>GPS Verified:</strong> You are within {distanceToTerminalMeters}m of the loading area.
               </span>
             </div>
           ) : (
-            <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
-              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <strong>Geofence Warning ({distanceToTerminalMeters}m away):</strong> FullOMeter requires reporters to be within 200m of the terminal bay (or board the jeepney first).
-                <p className="text-[11px] text-amber-700 mt-0.5">
-                  (Tip: Use the Simulation Suite toolbar at the bottom right to set "At Terminal" or tap "Board This Jeepney" on your vehicle!)
-                </p>
+            <div className="flex items-start justify-between gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <strong>Outside loading area ({distanceToTerminalMeters}m away):</strong> Seat reports require being within 200m of the stop or riding the jeepney.
+                  {pitchModeEnabled && (
+                    <p className="text-[11px] text-amber-700 mt-0.5">
+                      Demo tip: Use Demo tools to simulate terminal arrival or tap &ldquo;I&apos;m riding this jeep&rdquo;.
+                    </p>
+                  )}
+                </div>
               </div>
+              {activeQ && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = boardVehicle(activeQ.queue_id);
+                    setStatusMessage({ text: res.message, isError: !res.success });
+                    if (res.success) {
+                      setTimeout(() => onClose(), 900);
+                    }
+                  }}
+                  className="min-h-[36px] px-2.5 rounded-lg bg-[#0b5c70] text-white font-semibold text-xs shrink-0 cursor-pointer"
+                >
+                  I&apos;m riding this jeep
+                </button>
+              )}
             </div>
           )}
 
           {route.is_passing_corridor && (
             <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-[11px] font-semibold text-amber-950">
-              Passing Corridor Tip: {route.route_code} units arrive from Lemery / Mabini with onboard passengers already seated before reaching Bauan Plaza &amp; San Pascual.
+              Passing Jeepney Tip: {route.route_code} units arrive from Lemery or Mabini with onboard passengers already seated before reaching BPI Bauan &amp; San Pascual.
             </div>
           )}
         </div>
 
         {/* 1-Tap Capacity Options */}
         <div className="space-y-3">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Tap current occupancy level:
+          <label className="text-[14px] font-semibold text-[var(--ink-muted)] block">
+            Tap current seat occupancy:
           </label>
 
           <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-            {/* Seats Available (Maluwag) */}
+            {/* Seats Available (Luwag) */}
             <button
               type="button"
               onClick={() => handleSelectStatus('Maluwag')}
-              className={`p-2.5 sm:p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
+              className={`p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
                 selectedStatus === 'Maluwag'
-                  ? 'border-[#10B981] bg-[#D1FAE5] ring-2 ring-[#10B981]/50 shadow-sm'
-                  : 'border-slate-200 bg-white hover:bg-emerald-50/50'
+                  ? 'border-[var(--ok)] bg-[var(--ok-bg)] ring-2 ring-[var(--ok)]/40 text-[var(--ok-text)]'
+                  : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:bg-[var(--ok-bg)]/50'
               }`}
             >
-              <span className="text-lg block mb-0.5">🟢</span>
-              <p className="font-extrabold text-[11px] sm:text-xs text-[#065F46] leading-tight">Seats Available</p>
-              <p className="text-[9.5px] sm:text-[10px] font-bold text-emerald-700 mt-0.5">Luwag (0–40%)</p>
+              <CheckCircle2 className="w-5 h-5 mx-auto mb-1 text-[var(--ok)]" />
+              <p className="font-bold text-[14px] leading-tight">Luwag</p>
+              <p className="text-[12px] opacity-80 mt-0.5">0–40%</p>
             </button>
 
             {/* Almost Full (Kalahati) */}
             <button
               type="button"
               onClick={() => handleSelectStatus('Kalahati')}
-              className={`p-2.5 sm:p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
+              className={`p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
                 selectedStatus === 'Kalahati'
-                  ? 'border-[#F59E0B] bg-[#FEF3C7] ring-2 ring-[#F59E0B]/50 shadow-sm'
-                  : 'border-slate-200 bg-white hover:bg-amber-50/50'
+                  ? 'border-[var(--warn)] bg-[var(--warn-bg)] ring-2 ring-[var(--warn)]/40 text-[var(--warn-text)]'
+                  : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:bg-[var(--warn-bg)]/50'
               }`}
             >
-              <span className="text-lg block mb-0.5">🟡</span>
-              <p className="font-extrabold text-[11px] sm:text-xs text-[#92400E] leading-tight">Almost Full</p>
-              <p className="text-[9.5px] sm:text-[10px] font-bold text-amber-800 mt-0.5">Kalahati (41–80%)</p>
+              <AlertCircle className="w-5 h-5 mx-auto mb-1 text-[var(--warn)]" />
+              <p className="font-bold text-[14px] leading-tight">Kalahati</p>
+              <p className="text-[12px] opacity-80 mt-0.5">41–80%</p>
             </button>
 
             {/* Full (Puno) */}
             <button
               type="button"
               onClick={() => handleSelectStatus('Puno')}
-              className={`p-2.5 sm:p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
+              className={`p-3 rounded-2xl border text-center transition-all cursor-pointer min-h-[68px] ${
                 selectedStatus === 'Puno'
-                  ? 'border-[#EF4444] bg-[#FEE2E2] ring-2 ring-[#EF4444]/50 shadow-sm'
-                  : 'border-slate-200 bg-white hover:bg-red-50/50'
+                  ? 'border-[var(--bad)] bg-[var(--bad-bg)] ring-2 ring-[var(--bad)]/40 text-[var(--bad-text)]'
+                  : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:bg-[var(--bad-bg)]/50'
               }`}
             >
-              <span className="text-lg block mb-0.5">🔴</span>
-              <p className="font-extrabold text-[11px] sm:text-xs text-[#991B1B] leading-tight">Full</p>
-              <p className="text-[9.5px] sm:text-[10px] font-bold text-rose-700 mt-0.5">Puno (81–100%)</p>
+              <AlertCircle className="w-5 h-5 mx-auto mb-1 text-[var(--bad)]" />
+              <p className="font-bold text-[14px] leading-tight">Puno</p>
+              <p className="text-[12px] opacity-80 mt-0.5">81–100%</p>
             </button>
           </div>
         </div>
 
         {/* Passenger Count Fine Tuning Counter & Slider */}
-        <div className="mt-5 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-slate-700">Exact Seats Occupied:</span>
+        <div className="mt-5 p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--line)] space-y-3">
+          <div className="flex items-center justify-between gap-2 text-[14px]">
+            <span className="font-semibold text-[var(--ink)]">Exact seats occupied:</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -255,11 +266,11 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
                   else if (val / maxCap > 0.4) setSelectedStatus('Kalahati');
                   else setSelectedStatus('Maluwag');
                 }}
-                className="w-9 h-9 rounded-lg bg-white border border-slate-300 font-black text-slate-700 hover:bg-slate-100 cursor-pointer flex items-center justify-center"
+                className="w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--line)] font-bold text-[var(--ink)] hover:bg-[var(--accent-soft)] cursor-pointer flex items-center justify-center"
               >
                 -
               </button>
-              <span className="font-mono font-bold text-sm text-cyan-700 min-w-[76px] text-center">
+              <span className="tabular-nums font-bold text-[15px] text-[var(--accent)] min-w-[76px] text-center">
                 {passengerCount} / {maxCap}
               </span>
               <button
@@ -272,7 +283,7 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
                   else if (val / maxCap > 0.4) setSelectedStatus('Kalahati');
                   else setSelectedStatus('Maluwag');
                 }}
-                className="w-9 h-9 rounded-lg bg-white border border-slate-300 font-black text-slate-700 hover:bg-slate-100 cursor-pointer flex items-center justify-center"
+                className="w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--line)] font-bold text-[var(--ink)] hover:bg-[var(--accent-soft)] cursor-pointer flex items-center justify-center"
               >
                 +
               </button>
@@ -291,45 +302,42 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
               else if (val / maxCap > 0.4) setSelectedStatus('Kalahati');
               else setSelectedStatus('Maluwag');
             }}
-            className="w-full accent-cyan-600 cursor-pointer"
+            className="w-full accent-[var(--accent)] cursor-pointer"
           />
 
-          <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-            <span>0 Empty</span>
-            <span>{Math.round(maxCap / 2)} Half</span>
-            <span>{maxCap} Full Capacity</span>
+          <div className="flex justify-between text-[12px] text-[var(--ink-muted)] tabular-nums">
+            <span>0 empty</span>
+            <span>{Math.round(maxCap / 2)} half</span>
+            <span>{maxCap} full</span>
           </div>
         </div>
 
         {/* Trust Score & Anti-Spam Safeguards Info */}
-        <div className="mt-4 p-3 rounded-xl bg-cyan-50 border border-cyan-200 text-xs text-cyan-950 flex items-start gap-2.5">
-          <Sparkles className="w-4 h-4 text-cyan-600 shrink-0 mt-0.5" />
+        <div className="mt-4 p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--line)] text-[14px] text-[var(--ink)] flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-bold">
-              Trust-Weighted Consensus &amp; Anti-Spam Guard
+            <p className="font-semibold">
+              Trust-weighted consensus
             </p>
-            <p className="text-[11px] text-cyan-900/90 leading-relaxed">
-              Your Trust Score: <strong className="text-cyan-900">{currentUser.trust_score.toFixed(1)}/5.0</strong> ({trustTier.label} · <strong>{trustTier.multiplierText}</strong> weight). Daily points: <strong>{dailyPointsEarned}/{dailyPointsCap} pts</strong>.
-            </p>
-            <p className="text-[10px] text-cyan-800/90">
-              3-minute per-vehicle/bay cooldown prevents spam. Conflicting outliers are flagged unverified (0 pts).
+            <p className="text-[12px] text-[var(--ink-muted)] leading-relaxed tabular-nums">
+              Trust score: <strong className="text-[var(--ink)]">{currentUser.trust_score.toFixed(1)}/5.0</strong> ({trustTier.label} · <strong>{trustTier.multiplierText}</strong>). Today: <strong>{dailyPointsEarned}/{dailyPointsCap} pts</strong>.
             </p>
           </div>
         </div>
 
         {/* Sign-in prompt when browsing as Guest */}
         {requiresCommuterSignIn && (
-          <div className="mt-4 p-3 rounded-xl bg-[#EAF6F8] border border-[#1597B3]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-[#0A5A70] font-semibold">
-              Sign in as a commuter to submit verified occupancy updates and earn trust points.
+          <div className="mt-4 p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[14px]">
+            <span className="text-[var(--ink)] font-medium">
+              Sign in to submit verified updates and earn Trust Points.
             </span>
             <button
               type="button"
               onClick={() => openLoginModal('Commuter')}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0A5A70] hover:bg-[#08485A] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--brand-700)] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
             >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Sign In</span>
+              <LogIn className="w-4 h-4" />
+              <span>Sign in</span>
             </button>
           </div>
         )}
@@ -337,12 +345,12 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
         {/* Status / Error feedback */}
         {statusMessage && (
           <div
-            className={`mt-4 p-3 rounded-xl text-xs font-semibold ${
+            className={`mt-4 p-3 rounded-xl text-[14px] font-semibold border ${
               statusMessage.isError
-                ? 'bg-red-50 text-red-800 border border-red-200'
+                ? 'bg-[var(--bad-bg)] text-[var(--bad-text)] border-[var(--bad)]/40'
                 : statusMessage.isWarning
-                ? 'bg-amber-50 text-amber-900 border border-amber-200'
-                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                ? 'bg-[var(--warn-bg)] text-[var(--warn-text)] border-[var(--warn)]/40'
+                : 'bg-[var(--ok-bg)] text-[var(--ok-text)] border-[var(--ok)]/40'
             }`}
           >
             {statusMessage.text}
@@ -350,8 +358,8 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
         )}
 
         {isRateLimited && !statusMessage && (
-          <div className="mt-3 p-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs text-center font-mono tabular-nums font-bold">
-            Cooldown active: {Math.floor(remainingSec / 60)}m {String(remainingSec % 60).padStart(2, '0')}s remaining before next submission.
+          <div className="mt-3 p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--line)] text-[var(--ink)] text-[14px] text-center tabular-nums font-semibold">
+            Cooldown active: {Math.floor(remainingSec / 60)}m {String(remainingSec % 60).padStart(2, '0')}s remaining before next report.
           </div>
         )}
 
@@ -360,7 +368,7 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-1/3 py-3 px-4 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition cursor-pointer min-h-[48px]"
+            className="w-full sm:w-1/3 py-3 px-4 rounded-xl border border-[var(--line)] text-[var(--ink)] font-semibold text-[14px] hover:bg-[var(--surface-subtle)] transition cursor-pointer min-h-[48px]"
           >
             Cancel
           </button>
@@ -368,14 +376,14 @@ export const CrowdsourceReportModal: React.FC<CrowdsourceReportModalProps> = ({
             type="button"
             onClick={handleSubmit}
             disabled={isSubmitting || isRateLimited}
-            className={`w-full sm:w-2/3 py-3 px-4 rounded-xl font-bold text-xs transition cursor-pointer min-h-[48px] flex items-center justify-center gap-2 ${
+            className={`w-full sm:w-2/3 py-3 px-4 rounded-xl font-semibold text-[14px] transition cursor-pointer min-h-[48px] flex items-center justify-center gap-2 ${
               isRateLimited
-                ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
-                : 'bg-cyan-600 hover:bg-cyan-700 text-white shadow-md shadow-cyan-600/20'
+                ? 'bg-[var(--surface-subtle)] text-[var(--ink-muted)] cursor-not-allowed'
+                : 'bg-[var(--accent)] hover:opacity-95 text-white'
             }`}
           >
             <Sparkles className="w-4 h-4" />
-            <span>{isSubmitting ? 'Submitting Report...' : 'Confirm & Submit Status'}</span>
+            <span>{isSubmitting ? 'Submitting report...' : 'Submit seat report'}</span>
           </button>
         </div>
       </div>

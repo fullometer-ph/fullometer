@@ -43,7 +43,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     window.addEventListener('appinstalled', handleAppInstalled);
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      const baseUrl = import.meta.env.BASE_URL;
+      const swPath =
+        baseUrl === './' || baseUrl === '.'
+          ? window.location.pathname.startsWith('/fullometer/')
+            ? '/fullometer/sw.js'
+            : '/sw.js'
+          : `${baseUrl}sw.js`;
+      navigator.serviceWorker.register(swPath).catch(() => {});
     }
 
     return () => {
@@ -89,14 +96,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           type="button"
           onClick={handleInstallClick}
           aria-label="Install FullOMeter PWA"
-          className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#1597B3] hover:bg-[#117e96] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[var(--accent)] hover:opacity-95 text-white text-[14px] font-semibold transition cursor-pointer"
         >
           <span className="flex items-center gap-2.5">
             <Download className="w-4 h-4 shrink-0" />
-            <span>Install FullOMeter App</span>
-          </span>
-          <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-white/20">
-            PWA
+            <span>Install FullOMeter app</span>
           </span>
         </button>
       ) : (
@@ -104,11 +108,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           type="button"
           onClick={handleInstallClick}
           aria-label="Install FullOMeter PWA"
-          className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-xs border border-cyan-400/40 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
+          className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[44px]"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
           <span className="md:hidden">Install</span>
-          <span className="hidden md:inline">Install App</span>
+          <span className="hidden md:inline">Install app</span>
         </button>
       )}
 
@@ -119,57 +123,57 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={() => setShowIOSModal(false)}
         >
           <div
-            className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl text-[#1E293B] max-h-[90dvh] overflow-y-auto no-scrollbar"
+            className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6 shadow-2xl text-[var(--ink)] max-h-[90dvh] overflow-y-auto no-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sm:hidden pb-3 flex justify-center">
-              <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+              <div className="w-10 h-1.5 rounded-full bg-[var(--line)]" />
             </div>
 
             <div className="flex items-center gap-3 mb-4">
               <img
-                src={`${import.meta.env.BASE_URL}favicon.ico`}
+                src="./logo.png"
                 alt="FullOMeter"
                 width={40}
                 height={40}
-                className="h-10 w-10 object-contain rounded-xl shrink-0 shadow-xs"
+                className="h-10 w-auto object-contain rounded-xl shrink-0"
               />
               <div>
-                <h3 className="font-bold text-base text-cyan-950">
+                <h3 className="font-bold text-[16px] text-[var(--ink)]">
                   {isIOS ? 'Install on iPhone / iPad' : 'Install FullOMeter'}
                 </h3>
-                <p className="text-xs text-[#64748B]">Add FullOMeter to your home screen</p>
+                <p className="text-[13px] text-[var(--ink-muted)]">Add FullOMeter to your home screen</p>
               </div>
             </div>
 
             {isIOS ? (
-              <div className="space-y-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <div className="space-y-3 text-[13px] bg-[var(--surface-subtle)] p-4 rounded-xl border border-[var(--line)]">
                 <div className="flex items-start gap-3">
-                  <div className="p-1.5 rounded-lg bg-cyan-100 text-cyan-700 shrink-0">
+                  <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
                     <Share2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="font-semibold text-slate-800">1. Tap Share</p>
-                    <p className="text-slate-500">Tap the Share button in Safari bottom bar</p>
+                    <p className="font-semibold text-[var(--ink)]">1. Tap Share</p>
+                    <p className="text-[var(--ink-muted)]">Tap the Share button in Safari bottom bar</p>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <div className="p-1.5 rounded-lg bg-emerald-100 text-[#10B981] shrink-0">
+                  <div className="p-1.5 rounded-lg bg-[var(--ok-bg)] text-[var(--ok)] shrink-0">
                     <PlusSquare className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="font-semibold text-slate-800">2. Add to Home Screen</p>
-                    <p className="text-slate-500">Scroll down and select &apos;Add to Home Screen&apos;</p>
+                    <p className="font-semibold text-[var(--ink)]">2. Add to Home Screen</p>
+                    <p className="text-[var(--ink-muted)]">Scroll down and select &apos;Add to Home Screen&apos;</p>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="space-y-2 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200 text-slate-600 leading-relaxed">
-                <p className="font-semibold text-slate-800">Browser Install Instructions:</p>
+              <div className="space-y-2 text-[13px] bg-[var(--surface-subtle)] p-4 rounded-xl border border-[var(--line)] text-[var(--ink-muted)] leading-relaxed">
+                <p className="font-semibold text-[var(--ink)]">Browser install instructions:</p>
                 <p>
                   Open your browser address bar menu (three dots or install icon) and select{' '}
-                  <span className="font-bold text-cyan-900">&quot;Install FullOMeter&quot;</span>.
+                  <span className="font-bold text-[var(--ink)]">&quot;Install FullOMeter&quot;</span>.
                 </p>
               </div>
             )}
@@ -180,7 +184,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 setShowIOSModal(false);
                 onActionComplete?.();
               }}
-              className="mt-5 w-full py-2.5 min-h-[44px] rounded-xl bg-cyan-600 text-white text-xs font-bold hover:bg-cyan-700 transition-colors cursor-pointer"
+              className="mt-5 w-full py-2.5 min-h-[44px] rounded-xl bg-[var(--accent)] text-white text-[14px] font-semibold transition-colors cursor-pointer"
             >
               Got it
             </button>

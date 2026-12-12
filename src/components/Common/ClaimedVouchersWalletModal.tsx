@@ -76,7 +76,7 @@ export const ClaimedVouchersWalletModal: React.FC<ClaimedVouchersWalletModalProp
                 <ShoppingBag className="w-10 h-10 text-slate-400 mx-auto" />
                 <h4 className="font-bold text-sm text-slate-700">No vouchers claimed yet</h4>
                 <p className="text-xs text-slate-500 max-w-xs mx-auto">
-                  Browse the West (BW) Line routes (BW-02, BW-04, BW-05) and tap &quot;Claim Perk&quot; to save merchant discounts along Bauan, San Pascual, Bolbok, and Batangas City.
+                  Browse the Bauan – Batangas, Lemery – Batangas, and Mabini – Batangas routes and tap &quot;Claim Perk&quot; to save merchant discounts along Bauan, San Pascual, Bolbok, and Batangas City.
                 </p>
               </div>
             ) : (

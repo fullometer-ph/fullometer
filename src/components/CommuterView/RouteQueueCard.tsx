@@ -48,7 +48,7 @@ const RouteQueueCardInner: React.FC<RouteQueueCardProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[#0A5A70]">
-              <span>Bay {bayNumber}</span>
+              <span>{route.is_passing_corridor ? 'Passing Jeepney' : 'Origin Terminal'}</span>
               {route.route_code && (
                 <>
                   <span className="text-[#CBDCE1]" aria-hidden="true">·</span>
@@ -138,7 +138,7 @@ const RouteQueueCardInner: React.FC<RouteQueueCardProps> = ({
           onClick={() => onOpenDetailsModal(composite)}
           className="min-h-[44px] px-3.5 rounded-xl border border-[#E3EEF1] hover:border-[#0A5A70] text-[#0B3C4C] text-[14px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition"
         >
-          <span>Bay info</span>
+          <span>Route info</span>
           <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
         </button>
       </div>

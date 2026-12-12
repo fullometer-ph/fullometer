@@ -18,9 +18,9 @@ import {
   Store,
   Plus,
   Award,
-  GitBranch,
   ArrowLeftRight,
   Clock,
+  Bus,
 } from 'lucide-react';
 
 interface RouteDrawerModalProps {
@@ -43,6 +43,7 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
     currentTimeMs,
     trafficEtaMultiplier,
     playChime,
+    boardVehicle,
   } = useApp();
 
   const [ticketCount, setTicketCount] = useState<number>(1);
@@ -69,51 +70,41 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Bay ${bayNumber} Details`}
+          aria-label={`${route.route_code || 'Route'} Details`}
           onClick={(e) => e.stopPropagation()}
-          className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl text-[#1E293B] max-h-[90dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+          className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-[var(--surface)] shadow-2xl border border-[var(--line)] text-[var(--ink)] max-h-[90dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
         >
           {/* Mobile Bottom Sheet Grab Handle */}
-          <div className="sm:hidden pt-3 pb-1 flex justify-center shrink-0 bg-white">
-            <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+          <div className="sm:hidden pt-3 pb-1 flex justify-center shrink-0 bg-[var(--surface)]">
+            <div className="w-10 h-1.5 rounded-full bg-[var(--line)]" />
           </div>
 
           {/* Sticky Sheet Header */}
-          <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-2 sm:pt-5 pb-3.5 border-b border-slate-100 shrink-0 bg-white">
+          <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-2 sm:pt-5 pb-3.5 border-b border-[var(--line)] shrink-0 bg-[var(--surface)]">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                <span className="px-2.5 py-1 rounded-lg bg-cyan-700 text-white font-black text-xs">
-                  BAY {bayNumber}
+                <span className="px-2.5 py-1 rounded-lg bg-[var(--brand-700)] text-white font-semibold text-xs">
+                  {route.is_passing_corridor ? 'Passing jeepney' : 'Origin loading'}
                 </span>
                 {route.route_code && (
                   <span
-                    className="px-2.5 py-1 rounded-lg text-white font-black text-xs tracking-wide"
-                    style={{ backgroundColor: route.line_color || '#0891B2' }}
+                    className="px-2.5 py-1 rounded-lg text-white font-semibold text-xs"
+                    style={{ backgroundColor: route.line_color || '#0b5c70' }}
                   >
-                    {route.route_code} • {route.line_name || 'West (BW) Line'}
-                  </span>
-                )}
-                {route.is_passing_corridor ? (
-                  <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 font-extrabold text-[10px] uppercase flex items-center gap-1">
-                    <GitBranch className="w-3 h-3 text-amber-700" />
-                    Passing Corridor • Pre-Loaded
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded-lg bg-cyan-50 text-cyan-900 border border-cyan-200 font-extrabold text-[10px] uppercase">
-                    Direct Bauan / Terminal Origin
+                    {route.route_code}
                   </span>
                 )}
                 <OccupancyBadge status={currentStatus} size="sm" />
               </div>
-              <h2 className="text-lg sm:text-xl font-black text-cyan-950 leading-snug">
+              <h2 className="text-[20px] font-bold text-[var(--ink)] leading-snug">
                 {route.route_name}
               </h2>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                {route.origin_name} ➔ {route.destination_name}
+              <p className="text-[14px] text-[var(--ink-muted)] mt-0.5">
+                {route.origin_name} → {route.destination_name}
               </p>
               {route.passing_corridor_note && (
-                <p className="mt-2 text-[11px] font-semibold text-amber-950 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl">
-                  {route.passing_corridor_note} Units arrive with onboard passengers before reaching Bauan Plaza &amp; San Pascual.
+                <p className="mt-2 text-[14px] text-[var(--warn-text)] bg-[var(--warn-bg)] border border-[var(--warn)]/40 px-3 py-2 rounded-xl">
+                  {route.passing_corridor_note}
                 </p>
               )}
             </div>
@@ -121,8 +112,8 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Bay Details"
-              className="min-h-[44px] min-w-[44px] rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition flex items-center justify-center shrink-0 cursor-pointer"
+              aria-label="Close route details"
+              className="min-h-[44px] min-w-[44px] rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition flex items-center justify-center shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -131,20 +122,20 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
           {/* Smooth Vertically Scrollable Sheet Content */}
           <div className="flex-1 overflow-y-auto no-scrollbar overscroll-contain px-4 sm:px-6 py-4 space-y-4">
             {/* Real-time Status Card */}
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700 pb-2 border-b border-slate-200/80">
-                <span>
-                  Vehicle: {activeVehicle?.body_number || 'PUV'} ({activeVehicle?.plate_number || 'DXA'})
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--line)] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[14px] font-medium text-[var(--ink)] pb-2 border-b border-[var(--line)]">
+                <span className="tabular-nums">
+                  {activeVehicle?.body_number || 'PUV'} · {activeVehicle?.plate_number || 'DXA'}
                 </span>
-                <span className="text-cyan-700 font-mono">
-                  {activeVehicle?.driver_name || 'Assigned Driver'}
+                <span className="text-[var(--accent)] font-medium">
+                  {activeVehicle?.driver_name || 'Assigned driver'}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                    Active Passenger Load
+                  <span className="text-[12px] font-semibold text-[var(--ink-muted)] block mb-1">
+                    Active passenger load
                   </span>
                   <VisualizerBar
                     currentCount={currentCount}
@@ -154,7 +145,7 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
                   />
                 </div>
 
-                <div className="bg-white p-3 rounded-xl border border-slate-200">
+                <div className="bg-[var(--surface)] p-3 rounded-xl border border-[var(--line)]">
                   <LiveDispatchIndicator
                     estimatedDispatchTime={activeQueue?.estimated_dispatch_time}
                     status={currentStatus}
@@ -162,20 +153,20 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
                 </div>
               </div>
 
-              <div className="text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="font-medium">
+              <div className="text-[14px] text-[var(--ink-muted)] flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="font-medium text-[var(--ink)]">
                   {confidenceScore.text}
                 </span>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-md bg-cyan-100 text-cyan-900 font-bold text-[10px]">
-                    Updated {confidenceScore.updatedAgoText}
+                <div className="flex items-center gap-2 text-[12px]">
+                  <span className="px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--ink)] font-semibold">
+                    {confidenceScore.updatedAgoText}
                   </span>
-                  <span className="text-slate-500">Holding: {holdingCount} behind</span>
+                  <span>{holdingCount} holding behind</span>
                 </div>
               </div>
             </div>
 
-            {/* Ordered Stop Progression Timeline (West BW Line) */}
+            {/* Ordered Stop Progression Timeline (Bauan – Batangas Corridor) */}
             {route.stops && route.stops.length > 0 && (
               <div className="p-3.5 sm:p-4 rounded-2xl bg-cyan-50/70 border-2 border-cyan-200 space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -193,7 +184,7 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
                         style={{ backgroundColor: route.line_color || '#0891B2' }}
                       />
                       <span className="truncate">
-                        Ordered Stop Progression ({route.route_code || 'BW-02'})
+                        Ordered Stop Progression ({route.route_code || 'Bauan – Batangas'})
                       </span>
                     </h4>
                     <p className="text-[11px] text-cyan-950/75 truncate">
@@ -205,13 +196,13 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
                   </span>
                 </div>
 
-                {/* Prominent Bolbok Diversion Road Grand Central Terminal Transfer Callout */}
+                {/* Prominent Bolbok Diversion Road Transfer Callout */}
                 {route.stops.some((s) => s.is_transfer_hub) && (
                   <div className="p-2.5 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 text-[11px] font-bold flex items-start gap-2 shadow-xs">
                     <ArrowLeftRight className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-black uppercase text-[10px] tracking-wider text-amber-900">
-                        Grand Central Terminal Transfer Hub — Bolbok Diversion Road
+                        Transfer Hub — Diversion Road (Bolbok)
                       </p>
                       <p className="mt-0.5 font-semibold leading-snug">
                         {route.stops.find((s) => s.is_transfer_hub)?.transfer_note}
@@ -221,7 +212,7 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
                 )}
 
                 <div className="relative pl-5 space-y-2.5 pt-1">
-                  {/* Vertical cyan West (BW) Line transit rail */}
+                  {/* Vertical cyan corridor transit rail */}
                   <div className="absolute left-[11px] top-3 bottom-3 w-0.5 bg-cyan-300" />
 
                   {route.stops.map((stop) => {
@@ -262,7 +253,7 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
                                 </span>
                                 {stop.is_origin_terminal && (
                                   <span className="px-1.5 py-0.5 rounded-sm bg-cyan-100 text-cyan-950 font-black text-[9px] uppercase">
-                                    Origin Bay
+                                    Loading Area
                                   </span>
                                 )}
                                 {stop.is_transfer_hub && (
@@ -416,73 +407,76 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
               )}
             </div>
 
-            {/* Terminal Loading Bay Schematic Snippet */}
+            {/* Corridor Boarding Guide Snippet */}
             <div className="p-3.5 sm:p-4 rounded-2xl bg-cyan-950 text-white space-y-3 border border-cyan-800/70">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-cyan-200 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-cyan-400 shrink-0" /> Terminal Bay Schematic
+                  <MapPin className="w-4 h-4 text-cyan-400 shrink-0" /> Corridor Boarding Landmark
                 </span>
                 <span className="text-[11px] text-emerald-300 font-mono">
-                  Platform Gate {bayNumber}
+                  {route.is_passing_corridor ? 'Roadside Pickup' : 'Origin Loading Area'}
                 </span>
               </div>
 
               <div className="bg-cyan-900/70 p-3 rounded-xl border border-cyan-800">
                 <div
                   className={`grid gap-2 text-center text-xs font-mono mb-2 ${
-                    activeTerminal.total_loading_bays <= 4 ? 'grid-cols-4' : 'grid-cols-6'
+                    activeTerminal.total_loading_bays <= 4 ? 'grid-cols-3' : 'grid-cols-6'
                   }`}
                 >
-                  {Array.from({ length: activeTerminal.total_loading_bays }, (_, i) => i + 1).map(
-                    (b) => (
-                      <div
-                        key={b}
-                        className={`py-2 rounded-lg border font-bold ${
-                          b === bayNumber
-                            ? 'bg-cyan-600 text-white border-cyan-300 ring-2 ring-cyan-400/60'
-                            : 'bg-cyan-950/60 text-cyan-300/70 border-cyan-800'
-                        }`}
-                      >
-                        Bay {b}
-                        {b === bayNumber && (
-                          <span className="block text-[9px] text-cyan-100">HERE</span>
-                        )}
-                      </div>
-                    )
-                  )}
+                  {[
+                    { slot: 1, label: route.terminal_id === 'term-bauan-pob' ? 'Bauan – Batangas' : 'Batangas – Bauan' },
+                    { slot: 2, label: route.terminal_id === 'term-bauan-pob' ? 'Lemery – Batangas' : 'Batangas – Lemery' },
+                    { slot: 3, label: route.terminal_id === 'term-bauan-pob' ? 'Mabini – Batangas' : 'Batangas – Mabini' },
+                  ].map((item) => (
+                    <div
+                      key={item.slot}
+                      className={`py-2 px-1 rounded-lg border font-bold ${
+                        item.slot === bayNumber
+                          ? 'bg-cyan-600 text-white border-cyan-300 ring-2 ring-cyan-400/60'
+                          : 'bg-cyan-950/60 text-cyan-300/70 border-cyan-800'
+                      }`}
+                    >
+                      {item.label}
+                      {item.slot === bayNumber && (
+                        <span className="block text-[9px] text-cyan-100">ACTIVE</span>
+                      )}
+                    </div>
+                  ))}
                 </div>
 
                 <div className="flex items-center gap-2 text-xs text-cyan-100 pt-1">
                   <Footprints className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
                   <span>
-                    Walking path: Enter {activeTerminal.name} main hall, follow signs to Loading
-                    Bay {bayNumber}.
+                    {route.is_passing_corridor
+                      ? `Roadside pickup: Wait in front of BPI Bauan, Petron Bauan, or along San Pascual for ${route.route_code || 'passing'} jeepneys.`
+                      : `Origin loading: Board directly in front of ${route.origin_name}.`}
                   </span>
                 </div>
               </div>
             </div>
 
             {/* Fare Pricing Breakdown & Fare Calculator */}
-            <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200 space-y-3">
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--line)] space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-                  <Coins className="w-4 h-4 text-amber-500 shrink-0" /> Fare Breakdown
+                <h4 className="text-[14px] font-bold text-[var(--ink)] flex items-center gap-1.5">
+                  <Coins className="w-4 h-4 text-[var(--perk)] shrink-0" /> Fare calculator
                 </h4>
-                <span className="text-[11px] text-slate-400">LTFRB Regulated Rates</span>
+                <span className="text-[12px] text-[var(--ink-muted)]">LTFRB regulated rates</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="grid grid-cols-2 gap-3 text-[14px]">
                 <button
                   type="button"
                   onClick={() => setPassengerType('regular')}
                   className={`p-3 rounded-xl border text-left cursor-pointer transition min-h-[56px] ${
                     passengerType === 'regular'
-                      ? 'border-cyan-600 bg-cyan-50 font-bold text-cyan-950 ring-1 ring-cyan-600'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-bold text-[var(--ink)] ring-1 ring-[var(--accent)]'
+                      : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]'
                   }`}
                 >
-                  <p className="text-[11px] text-slate-500">Regular Fare</p>
-                  <p className="text-base font-extrabold text-cyan-950 mt-0.5">
+                  <p className="text-[12px] text-[var(--ink-muted)]">Regular fare</p>
+                  <p className="text-[18px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
                     ₱{route.base_fare.toFixed(2)}
                   </p>
                 </button>
@@ -492,47 +486,49 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
                   onClick={() => setPassengerType('discounted')}
                   className={`p-3 rounded-xl border text-left cursor-pointer transition min-h-[56px] ${
                     passengerType === 'discounted'
-                      ? 'border-cyan-600 bg-cyan-50 font-bold text-cyan-950 ring-1 ring-cyan-600'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-bold text-[var(--ink)] ring-1 ring-[var(--accent)]'
+                      : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] text-slate-500 truncate">Student / SC / PWD</span>
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1 rounded-sm font-bold shrink-0">
-                      20% OFF
+                    <span className="text-[12px] text-[var(--ink-muted)] truncate">Student / SC / PWD</span>
+                    <span className="text-[11px] bg-[var(--ok-bg)] text-[var(--ok-text)] px-1.5 rounded-sm font-semibold shrink-0">
+                      20% off
                     </span>
                   </div>
-                  <p className="text-base font-extrabold text-cyan-950 mt-0.5">
+                  <p className="text-[18px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
                     ₱{route.student_discount_fare.toFixed(2)}
                   </p>
                 </button>
               </div>
 
               {/* Passenger Quantity Controls */}
-              <div className="pt-2 flex items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl text-xs">
-                <span className="text-slate-600 font-semibold">Passengers:</span>
+              <div className="pt-2 flex items-center justify-between gap-3 bg-[var(--surface)] border border-[var(--line)] p-3 rounded-xl text-[14px]">
+                <span className="text-[var(--ink)] font-semibold">Passengers:</span>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     aria-label="Decrease passengers"
                     onClick={() => setTicketCount((c) => Math.max(1, c - 1))}
-                    className="w-11 h-11 rounded-xl bg-white border border-slate-300 font-bold flex items-center justify-center hover:bg-slate-100 cursor-pointer"
+                    className="w-11 h-11 rounded-xl bg-[var(--surface-subtle)] border border-[var(--line)] text-[var(--ink)] font-bold flex items-center justify-center hover:bg-[var(--accent-soft)] cursor-pointer"
                   >
                     -
                   </button>
-                  <span className="font-mono font-bold text-sm w-6 text-center">{ticketCount}</span>
+                  <span className="tabular-nums font-bold text-[16px] w-6 text-center text-[var(--ink)]">
+                    {ticketCount}
+                  </span>
                   <button
                     type="button"
                     aria-label="Increase passengers"
                     onClick={() => setTicketCount((c) => Math.min(10, c + 1))}
-                    className="w-11 h-11 rounded-xl bg-white border border-slate-300 font-bold flex items-center justify-center hover:bg-slate-100 cursor-pointer"
+                    className="w-11 h-11 rounded-xl bg-[var(--surface-subtle)] border border-[var(--line)] text-[var(--ink)] font-bold flex items-center justify-center hover:bg-[var(--accent-soft)] cursor-pointer"
                   >
                     +
                   </button>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-slate-400 block">Total</span>
-                  <span className="font-extrabold text-sm text-cyan-700 font-mono">
+                  <span className="text-[12px] text-[var(--ink-muted)] block">Total</span>
+                  <span className="font-bold text-[16px] text-[var(--accent)] tabular-nums">
                     ₱{totalFare.toFixed(2)}
                   </span>
                 </div>
@@ -541,24 +537,37 @@ export const RouteDrawerModal: React.FC<RouteDrawerModalProps> = ({
           </div>
 
           {/* Sticky Bottom Action Bar */}
-          <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-white flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="px-4 sm:px-6 py-3.5 border-t border-[var(--line)] bg-[var(--surface)] flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="w-full sm:w-auto py-3 px-5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition cursor-pointer min-h-[48px] shrink-0"
+              className="w-full sm:w-auto py-3 px-4 rounded-xl border border-[var(--line)] text-[var(--ink)] font-semibold text-[14px] hover:bg-[var(--surface-subtle)] transition cursor-pointer min-h-[48px] shrink-0"
             >
               Close
             </button>
+            {activeQueue && (
+              <button
+                type="button"
+                onClick={() => {
+                  boardVehicle(activeQueue.queue_id);
+                  onClose();
+                }}
+                className="w-full sm:w-auto py-3 px-4 rounded-xl bg-[var(--brand-700)] hover:bg-[var(--brand-900)] text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer min-h-[48px] shrink-0"
+              >
+                <Bus className="w-4 h-4 shrink-0" />
+                <span>I&apos;m riding this jeep</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onOpenReport(route.route_id);
               }}
-              className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-cyan-600/20 cursor-pointer min-h-[48px]"
+              className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-[var(--accent)] hover:opacity-95 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer min-h-[48px]"
             >
               <Sparkles className="w-4 h-4 shrink-0" />
-              <span>Report Capacity at Bay {bayNumber}</span>
+              <span>Report seats</span>
             </button>
           </div>
         </div>

@@ -539,7 +539,7 @@ export const PortalLoginView: React.FC = () => {
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Bay 1 morning shift dispatcher"
+                  placeholder="e.g. BPI Bauan morning shift dispatcher"
                   className="w-full px-3 py-2.5 min-h-[44px] rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900"
                 />
               </div>

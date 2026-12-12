@@ -4,7 +4,7 @@ import { MessageSquare, Send, CheckCircle2, AlertCircle, Smartphone, Radio } fro
 
 export const SmsTelemetryWidget: React.FC = () => {
   const { smsMessages, sendSmsCommand } = useApp();
-  const [inputText, setInputText] = useState('PUNO BW02-042');
+  const [inputText, setInputText] = useState('PUNO BBJ-042');
   const [phoneNumber, setPhoneNumber] = useState('+639189876543');
   const [lastFeedback, setLastFeedback] = useState<{ success: boolean; message: string } | null>(
     null
@@ -20,10 +20,10 @@ export const SmsTelemetryWidget: React.FC = () => {
   };
 
   const sampleShortcodes = [
-    'PUNO BW02-042',
-    'KALAHATI BW02-107',
-    'MALUWAG BW05-214',
-    'PUNO BAY 2',
+    'PUNO BBJ-042',
+    'KALAHATI LBJ-204',
+    'MALUWAG MBJ-314',
+    'PUNO BAUAN',
   ];
 
   return (
@@ -122,7 +122,7 @@ export const SmsTelemetryWidget: React.FC = () => {
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="e.g. PUNO UV-042 or KALAHATI BAY 1"
+            placeholder="e.g. PUNO BBJ-042 or KALAHATI LEMERY"
             className="flex-1 min-w-0 bg-cyan-900/80 border border-cyan-700 rounded-xl px-3 py-2.5 min-h-[44px] text-xs font-mono text-white placeholder:text-cyan-300/60 focus:outline-none focus:ring-1 focus:ring-cyan-400"
           />
           <button

@@ -499,6 +499,94 @@ export function deriveCorridorWindowAdvice(hourlyProfile: TrafficHourlyPoint[]):
   return { peakWindowText, idealWindowText };
 }
 
+/**
+ * Convert a hotspot's delayMinsPerKm into practical minutes added on that corridor segment
+ * so commuters see "+4 min" instead of "min/km".
+ */
+export function computeHotspotAddedMinutes(hotspot: TrafficHotspotLive): number {
+  const segment = BW_CORRIDOR_SEGMENTS.find((s) => s.id === hotspot.corridorSegmentId);
+  const segKm = segment ? Math.max(1.2, segment.distanceKm) : 2.2;
+  if (hotspot.level === 'smooth') {
+    return hotspot.delayMinsPerKm >= 0.4 ? 1 : 0;
+  }
+  return Math.max(1, Math.round(hotspot.delayMinsPerKm * segKm));
+}
+
+export function getCorridorTrafficSummary(
+  hotspotsLive: TrafficHotspotLive[],
+  selectedRouteCode?: string,
+  nowMs: number = Date.now()
+): {
+  headline: string;
+  detail: string;
+  worstHotspotName: string;
+  peakWindowText: string;
+  idealWindowText: string;
+  currentCondition: 'smooth' | 'slow' | 'heavy';
+  totalAddedMinutesOnRoute: number;
+} {
+  if (hotspotsLive.length === 0) {
+    return {
+      headline: 'Moving smoothly right now. Best time: 10 AM–3 PM',
+      detail: 'Busy hours are usually 7–9 AM and 5–7 PM.',
+      worstHotspotName: 'San Pascual Market',
+      peakWindowText: '7–9 AM & 5–7 PM',
+      idealWindowText: '10 AM–3 PM',
+      currentCondition: 'smooth',
+      totalAddedMinutesOnRoute: 0,
+    };
+  }
+
+  const routeHotspots = selectedRouteCode
+    ? hotspotsLive.filter((h) => h.routes.includes(selectedRouteCode))
+    : hotspotsLive;
+  const relevant = routeHotspots.length > 0 ? routeHotspots : hotspotsLive;
+  const worst = relevant[0];
+
+  const currentHour = new Date(nowMs).getHours();
+  const currentPoint = worst.hourlyProfile.find((p) => p.hour === currentHour);
+  const effectiveScore = currentPoint ? currentPoint.score : worst.congestionScore;
+  const { peakWindowText, idealWindowText } = deriveCorridorWindowAdvice(worst.hourlyProfile);
+
+  // Pick a crisp primary ideal window (first range if compound) for concise headline
+  const conciseIdeal = idealWindowText.split(' or ')[0] || idealWindowText;
+  const addedMins = relevant.reduce((sum, h) => sum + computeHotspotAddedMinutes(h), 0);
+
+  if (effectiveScore >= 60 || worst.level === 'heavy' || worst.level === 'standstill') {
+    return {
+      headline: `Heavy delays right now. Best time: ${conciseIdeal}`,
+      detail: `${worst.shortName} is adding about +${computeHotspotAddedMinutes(worst)} min. Busy hours: ${peakWindowText}.`,
+      worstHotspotName: worst.shortName,
+      peakWindowText,
+      idealWindowText,
+      currentCondition: 'heavy',
+      totalAddedMinutesOnRoute: addedMins,
+    };
+  }
+
+  if (effectiveScore >= 34 || worst.level === 'slow') {
+    return {
+      headline: `Slower than usual right now. Best time: ${conciseIdeal}`,
+      detail: `${worst.shortName} is adding about +${computeHotspotAddedMinutes(worst)} min. Busy hours: ${peakWindowText}.`,
+      worstHotspotName: worst.shortName,
+      peakWindowText,
+      idealWindowText,
+      currentCondition: 'slow',
+      totalAddedMinutesOnRoute: addedMins,
+    };
+  }
+
+  return {
+    headline: `Moving smoothly right now. Best time: ${conciseIdeal}`,
+    detail: `Clear flow past ${worst.shortName}. Busy hours: ${peakWindowText}.`,
+    worstHotspotName: worst.shortName,
+    peakWindowText,
+    idealWindowText,
+    currentCondition: 'smooth',
+    totalAddedMinutesOnRoute: addedMins,
+  };
+}
+
 export function getBestTimeToLeaveSummary(hotspotsLive: TrafficHotspotLive[]): {
   headline: string;
   detail: string;
@@ -506,35 +594,13 @@ export function getBestTimeToLeaveSummary(hotspotsLive: TrafficHotspotLive[]): {
   peakWindowText: string;
   idealWindowText: string;
 } {
-  if (hotspotsLive.length === 0) {
-    return {
-      headline: 'Best window: 10 AM–3 PM or after 8 PM',
-      detail: 'Peak congestion typically occurs 7–9 AM / 5–7 PM.',
-      worstHotspotName: 'San Pascual Palengke / WalterMart',
-      peakWindowText: '7–9 AM / 5–7 PM',
-      idealWindowText: '10 AM–3 PM or after 8 PM',
-    };
-  }
-
-  const worst = hotspotsLive[0];
-  const { peakWindowText, idealWindowText } = deriveCorridorWindowAdvice(worst.hourlyProfile);
-
-  if (worst.congestionScore >= 60) {
-    return {
-      headline: `Leave outside ${peakWindowText} (save ~${Math.max(5, Math.round(worst.delayMinsPerKm * 4))} min)`,
-      detail: `${worst.shortName} is ${TRAFFIC_LEVEL_META[worst.level].label.toLowerCase()} (+${worst.delayMinsPerKm.toFixed(1)} min/km). Best window: ${idealWindowText}.`,
-      worstHotspotName: worst.shortName,
-      peakWindowText,
-      idealWindowText,
-    };
-  }
-
+  const unified = getCorridorTrafficSummary(hotspotsLive);
   return {
-    headline: `Good time to ride · Best window: ${idealWindowText}`,
-    detail: `Top pinch point (${worst.shortName}) moves smoothly. Busy hours: ${peakWindowText}.`,
-    worstHotspotName: worst.shortName,
-    peakWindowText,
-    idealWindowText,
+    headline: unified.headline,
+    detail: unified.detail,
+    worstHotspotName: unified.worstHotspotName,
+    peakWindowText: unified.peakWindowText,
+    idealWindowText: unified.idealWindowText,
   };
 }
 
@@ -558,14 +624,14 @@ export function buildCoopRouteDelayReport(
 
   const uniqueByCode = new Map<string, Route>();
   routes.forEach((r) => {
-    const key = `${r.route_code || 'BW-02'}-${r.route_name.slice(0, 24)}`;
+    const key = `${r.route_code || 'Bauan – Batangas'}-${r.route_name.slice(0, 24)}`;
     if (!uniqueByCode.has(key) && uniqueByCode.size < 4) {
       uniqueByCode.set(key, r);
     }
   });
 
   return Array.from(uniqueByCode.values()).map((rt, idx) => {
-    const code = rt.route_code?.split('/')[0]?.trim() || 'BW-02';
+    const code = rt.route_code?.trim() || 'Bauan – Batangas';
     const matchingSegs = segments.filter((s) => s.routes.includes(code));
     const pool = matchingSegs.length > 0 ? matchingSegs : segments;
     const avgSpeedKph = Math.round(pool.reduce((s, seg) => s + seg.speedKph, 0) / pool.length);
@@ -579,7 +645,7 @@ export function buildCoopRouteDelayReport(
 
     return {
       routeId: rt.route_id,
-      routeCode: rt.route_code || 'BW-02',
+      routeCode: rt.route_code || 'Bauan – Batangas',
       routeName: rt.route_name,
       avgDelayMins: totalDelayMins,
       avgSpeedKph,

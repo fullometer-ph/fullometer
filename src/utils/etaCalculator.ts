@@ -31,59 +31,66 @@ export interface CorridorLocationPreset {
 export const CORRIDOR_LOCATION_PRESETS: CorridorLocationPreset[] = [
   {
     id: 'bpi-bauan',
-    label: 'In front of BPI Bauan (2-296 J.P. Rizal St)',
+    label: 'In front of BPI Bauan / Bauan Plaza',
     shortLabel: 'BPI Bauan',
     lat: 13.7913875,
     lng: 121.0072969,
   },
   {
-    id: 'bauan-plaza',
-    label: 'In front of Bauan Plaza / Bauan Church',
-    shortLabel: 'Bauan Plaza',
-    lat: 13.7912,
-    lng: 121.0084,
+    id: 'petron-bauan',
+    label: 'In front of Petron Bauan',
+    shortLabel: 'Petron Bauan',
+    lat: 13.7905625,
+    lng: 121.0096406,
   },
   {
     id: 'waltermart-san-pascual',
-    label: 'WalterMart San Pascual (Q2QC+833)',
+    label: 'WalterMart San Pascual',
     shortLabel: 'WalterMart SP',
     lat: 13.7882625,
     lng: 121.0201719,
   },
   {
-    id: 'caltex-san-pascual',
-    label: 'Caltex San Pascual (Q2JJ+W7W)',
-    shortLabel: 'Caltex SP',
-    lat: 13.7823625,
-    lng: 121.0307031,
+    id: 'san-pascual-market',
+    label: 'In front of San Pascual Public Market',
+    shortLabel: 'San Pascual Market',
+    lat: 13.7876625,
+    lng: 121.0212656,
   },
   {
     id: 'diversion-road',
-    label: 'Diversion Road (Q3C2+7GR Batangas City)',
+    label: 'Across Diversion Road (Bolbok)',
     shortLabel: 'Diversion Road',
     lat: 13.7707375,
     lng: 121.0512656,
   },
   {
+    id: 'caedo-calicanto',
+    label: 'Caedo Commercial Center / Calicanto',
+    shortLabel: 'Caedo / Calicanto',
+    lat: 13.7648375,
+    lng: 121.0556406,
+  },
+  {
+    id: 'waltermart-lawas',
+    label: 'WalterMart Lawas / Shell Lawas Terminal',
+    shortLabel: 'Lawas Terminal',
+    lat: 13.76415,
+    lng: 121.05595,
+  },
+  {
     id: 'jollibee-batangas',
-    label: 'Jollibee Batangas (Q345+G5X Batangas City)',
-    shortLabel: 'Jollibee Batangas',
+    label: 'Baymall / In front of Jollibee (Rizal Ave.)',
+    shortLabel: 'Baymall / Jollibee',
     lat: 13.7563625,
     lng: 121.0579844,
   },
   {
-    id: 'waltermart-batangas',
-    label: 'WalterMart Batangas (Q374+HHJ)',
-    shortLabel: 'WalterMart Batangas',
-    lat: 13.7639625,
-    lng: 121.0563906,
-  },
-  {
-    id: 'grand-terminal',
-    label: 'Batangas Grand Central Terminal',
-    shortLabel: 'Grand Terminal',
-    lat: 13.7912,
-    lng: 121.0617,
+    id: 'total-batstateu',
+    label: 'Total Gas Station / Near BatStateU Pablo Borbon',
+    shortLabel: 'BatStateU / Total',
+    lat: 13.756022,
+    lng: 121.051742,
   },
 ];
 
@@ -108,7 +115,6 @@ export function calculateHaversineDistanceMeters(
 }
 
 export function getAverageCorridorSpeedKmh(vehicleType?: VehicleType): number {
-  if (vehicleType === 'Provincial_Bus') return 28;
   if (vehicleType === 'Modern_Jeepney') return 24;
   return 20; // Traditional Jeepney average urban corridor speed
 }

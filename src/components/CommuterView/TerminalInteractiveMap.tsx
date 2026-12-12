@@ -42,7 +42,6 @@ import {
   X,
   Compass,
   Tag,
-  GitBranch,
   ArrowLeftRight,
   AlertTriangle,
   LocateFixed,
@@ -108,235 +107,168 @@ interface CachedMapCamera {
   userAdjusted: boolean;
 }
 
-const ROUTE_CACHE_STORAGE_KEY = 'fullometer_bw_route_cache_v6';
-const STOP_COORDS_STORAGE_KEY = 'fullometer_bw_stop_coords_v6';
+const ROUTE_CACHE_STORAGE_KEY = 'fullometer_corridor_route_cache_v7';
+const STOP_COORDS_STORAGE_KEY = 'fullometer_corridor_stop_coords_v7';
 const MAP_CAMERA_STORAGE_KEY = 'fullometer_bw_map_camera_v1';
 const ROUTE_CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
-// Exact 30-Stop Sequence — Outbound (Stops 1–14: Bauan → Batangas City)
+// Ordered Corridor Landmarks — Outbound (Bauan -> San Pascual -> Batangas City)
 const OUTBOUND_WAYPOINTS: CorridorWaypoint[] = [
   {
     baseOrder: 1,
-    name: 'In front of BPI Bauan',
+    name: 'In front of BPI Bauan (Origin Loading Area)',
     shortLabel: 'BPI Bauan',
-    subtitle: '2-296 J.P. Rizal Street, Poblacion, Bauan, Batangas',
+    subtitle: 'In front of BPI Bauan / Bauan Plaza · J.P. Rizal St., Bauan',
     position: { lat: 13.7913875, lng: 121.0072969 },
     isOriginBauan: true,
   },
   {
     baseOrder: 2,
-    name: 'In front of Bauan Plaza / In front of Bauan Church',
-    shortLabel: 'Bauan Plaza / Church',
-    subtitle: '1-9 J.P. Rizal Street, Poblacion, Bauan, Batangas',
-    position: { lat: 13.7912, lng: 121.0084 },
-    isOriginBauan: true,
-  },
-  {
-    baseOrder: 3,
-    name: 'Petron Gas Station',
+    name: 'In front of Petron Bauan',
     shortLabel: 'Petron Bauan',
-    subtitle: 'Q2R5+6VC, Bauan - Batangas Provincial Rd, Poblacion, Bauan, 4201 Batangas',
+    subtitle: 'Bauan – Batangas Provincial Rd, Poblacion, Bauan',
     position: { lat: 13.7905625, lng: 121.0096406 },
   },
   {
-    baseOrder: 4,
-    name: 'Citimart Bauan',
+    baseOrder: 3,
+    name: 'Past Citimart Bauan',
     shortLabel: 'Citimart Bauan',
-    subtitle: 'Q2R6+5CQ Bauan, Batangas',
+    subtitle: 'Poblacion, Bauan, Batangas',
     position: { lat: 13.7904625, lng: 121.0111094 },
   },
   {
-    baseOrder: 5,
+    baseOrder: 4,
     name: 'WalterMart San Pascual',
     shortLabel: 'WalterMart SP',
-    subtitle: 'Q2QC+833 San Pascual, Batangas',
+    subtitle: 'Palico–Balayan–Batangas Rd, San Pascual, Batangas',
     position: { lat: 13.7882625, lng: 121.0201719 },
   },
   {
-    baseOrder: 6,
-    name: 'In front of San Pascual Market',
+    baseOrder: 5,
+    name: 'In front of San Pascual Public Market',
     shortLabel: 'San Pascual Market',
-    subtitle: 'Q2QC+3G6 San Pascual, Batangas',
+    subtitle: 'Poblacion, San Pascual, Batangas',
     position: { lat: 13.7876625, lng: 121.0212656 },
   },
   {
-    baseOrder: 7,
-    name: 'Caltex San Pascual',
-    shortLabel: 'Caltex SP',
-    subtitle: 'Q2JJ+W7W San Pascual, Batangas',
-    position: { lat: 13.7823625, lng: 121.0307031 },
-  },
-  {
-    baseOrder: 8,
-    name: 'In front of Sports Complex Batangas',
-    shortLabel: 'Sports Complex',
-    subtitle: 'Q2GV+7V3 Batangas City, Batangas',
-    position: { lat: 13.7756375, lng: 121.0446719 },
-  },
-  {
-    baseOrder: 9,
-    name: 'Diversion Road',
-    shortLabel: 'Diversion Road',
-    subtitle: 'Q3C2+7GR Batangas City, Batangas',
+    baseOrder: 6,
+    name: 'Across Diversion Road (Bolbok)',
+    shortLabel: 'Diversion Rd (Bolbok)',
+    subtitle: 'Bolbok / Diversion Junction, Batangas City',
     position: { lat: 13.7707375, lng: 121.0512656 },
     isTransfer: true,
     transferNote:
-      'Diversion Road transfer hub for connecting jeepneys to Batangas Grand Central Terminal.',
+      'Alight across Diversion Road (Bolbok) for connecting jeepneys to Batangas Grand Central Terminal or BatStateU.',
   },
   {
-    baseOrder: 10,
-    name: 'Caedo Batangas',
-    shortLabel: 'Caedo Batangas',
-    subtitle: 'Q374+W7J Batangas City, Batangas',
+    baseOrder: 7,
+    name: 'Caedo Commercial Center / Calicanto, Batangas City',
+    shortLabel: 'Caedo / Calicanto',
+    subtitle: 'Calicanto, Batangas City',
     position: { lat: 13.7648375, lng: 121.0556406 },
   },
   {
-    baseOrder: 11,
-    name: 'WalterMart Batangas',
-    shortLabel: 'WalterMart Batangas',
-    subtitle: 'Q374+HHJ Batangas City, Batangas',
+    baseOrder: 8,
+    name: 'WalterMart Lawas',
+    shortLabel: 'WalterMart Lawas',
+    subtitle: 'Calicanto / Lawas, Batangas City',
     position: { lat: 13.7639625, lng: 121.0563906 },
   },
   {
-    baseOrder: 12,
-    name: 'Nuciti Central Mall',
-    shortLabel: 'Nuciti Central Mall',
-    subtitle: 'Q355+X27 Batangas City, Batangas',
+    baseOrder: 9,
+    name: 'Shell Lawas Terminal (across WalterMart Lawas)',
+    shortLabel: 'Shell Lawas Terminal',
+    subtitle: 'Across WalterMart Lawas · Lemery – Batangas Last Stop & Terminal',
+    position: { lat: 13.76415, lng: 121.05595 },
+    isTransfer: true,
+    transferNote: 'Last Stop & Terminal for Lemery – Batangas passing jeepneys.',
+  },
+  {
+    baseOrder: 10,
+    name: 'Nuciti Central Batangas',
+    shortLabel: 'Nuciti Central',
+    subtitle: 'P. Burgos St., Poblacion, Batangas City',
     position: { lat: 13.7599125, lng: 121.0575469 },
   },
   {
-    baseOrder: 13,
-    name: 'Traders',
-    shortLabel: 'Traders',
-    subtitle: 'Q355+75V Batangas City, Batangas',
-    position: { lat: 13.7582375, lng: 121.0579219 },
-  },
-  {
-    baseOrder: 14,
-    name: 'Jollibee Batangas',
-    shortLabel: 'Jollibee Batangas',
-    subtitle: 'Q345+G5X Batangas City, Batangas · [GOING BACK TO BAUAN FROM HERE]',
+    baseOrder: 11,
+    name: 'Baymall / In front of Jollibee (Rizal Avenue, Batangas City)',
+    shortLabel: 'Baymall / Jollibee Rizal',
+    subtitle: 'Rizal Avenue, Batangas City · Bauan – Batangas Final Unloading',
     position: { lat: 13.7563625, lng: 121.0579844 },
     isTransfer: true,
-    transferNote: '[GOING BACK TO BAUAN FROM HERE] — Turnaround point at Rizal Ave into the return loop.',
+    transferNote: 'Final unloading & turnaround point for Bauan – Batangas jeepneys.',
+  },
+  {
+    baseOrder: 12,
+    name: 'Total Gas Station / Near BatStateU Pablo Borbon (DJPMM Access Rd)',
+    shortLabel: 'Total / BatStateU PB',
+    subtitle: 'DJPMM Access Rd, Batangas City · Mabini – Batangas Last Stop & Terminal',
+    position: { lat: 13.756022, lng: 121.051742 },
+    isTransfer: true,
+    transferNote: 'Last Stop & Terminal for Mabini – Batangas passing jeepneys.',
   },
 ];
 
-// Exact 30-Stop Sequence — Return Path (Stops 15–30: [GOING BACK TO BAUAN FROM HERE] → [AT BAUAN STARTING POINT AGAIN])
+// Return Corridor Landmarks (Batangas City -> San Pascual -> Bauan)
 const RETURN_WAYPOINTS: CorridorWaypoint[] = [
   {
+    baseOrder: 13,
+    name: 'Baymall / In front of Jollibee (Rizal Avenue)',
+    shortLabel: 'Baymall / Jollibee',
+    subtitle: 'Rizal Avenue Return Origin · Batangas City',
+    position: { lat: 13.7563625, lng: 121.0579844 },
+  },
+  {
+    baseOrder: 14,
+    name: 'Shell Lawas Terminal / WalterMart Lawas',
+    shortLabel: 'Shell Lawas',
+    subtitle: 'Lawas Return Terminal · Batangas City',
+    position: { lat: 13.76415, lng: 121.05595 },
+  },
+  {
     baseOrder: 15,
-    name: 'Q344+CMC Batangas City, Batangas',
-    shortLabel: 'Q344+CMC',
-    subtitle: '[GOING BACK TO BAUAN FROM HERE] · Batangas City',
-    position: { lat: 13.7560625, lng: 121.0566406 },
+    name: 'Caedo Commercial Center / Calicanto',
+    shortLabel: 'Caedo / Calicanto',
+    subtitle: 'Calicanto northbound',
+    position: { lat: 13.7648375, lng: 121.0556406 },
   },
   {
     baseOrder: 16,
-    name: 'Q334+JQ6 Batangas City, Batangas',
-    shortLabel: 'Q334+JQ6',
-    subtitle: 'Batangas City return corridor',
-    position: { lat: 13.7540375, lng: 121.0568906 },
-  },
-  {
-    baseOrder: 17,
-    name: 'Q334+8CR Batangas City, Batangas',
-    shortLabel: 'Q334+8CR',
-    subtitle: 'Batangas City return corridor',
-    position: { lat: 13.7533625, lng: 121.0560156 },
-  },
-  {
-    baseOrder: 18,
-    name: 'Q323+4CX Batangas City, Batangas',
-    shortLabel: 'Q323+4CX',
-    subtitle: 'Cuta / Wawa return turn',
-    position: { lat: 13.7503625, lng: 121.0536094 },
-  },
-  {
-    baseOrder: 19,
-    name: 'Q332+MVP Batangas City, Batangas',
-    shortLabel: 'Q332+MVP',
-    subtitle: 'Sta. Clara / M.H. Del Pilar northbound',
-    position: { lat: 13.7542125, lng: 121.0522031 },
-  },
-  {
-    baseOrder: 20,
-    name: 'Q342+6QG Batangas City, Batangas',
-    shortLabel: 'Q342+6QG',
-    subtitle: 'M.H. Del Pilar / Calicanto west',
-    position: { lat: 13.7555625, lng: 121.0519531 },
-  },
-  {
-    baseOrder: 21,
-    name: 'Q362+9H2 Batangas City, Batangas',
-    shortLabel: 'Q362+9H2',
-    subtitle: 'Calicanto / Bolbok arterial return',
-    position: { lat: 13.7608875, lng: 121.0513906 },
-  },
-  {
-    baseOrder: 22,
-    name: 'Q2CX+RW3 Batangas City, Batangas',
-    shortLabel: 'Q2CX+RW3',
-    subtitle: 'Diversion Road junction (Batangas City)',
+    name: 'Diversion Road (Bolbok)',
+    shortLabel: 'Diversion Rd (Bolbok)',
+    subtitle: 'Bolbok / Diversion Junction (Return)',
     position: { lat: 13.7720125, lng: 121.0497969 },
     isTransfer: true,
     transferNote:
-      'Diversion Road return junction connecting passengers from Batangas Grand Central Terminal toward San Pascual & Bauan.',
+      'Diversion Road pickup for commuters transferring from Batangas Grand Central Terminal toward San Pascual & Bauan.',
   },
   {
-    baseOrder: 23,
-    name: 'Q2GV+8QQ Batangas City, Batangas',
-    shortLabel: 'Q2GV+8QQ',
-    subtitle: 'Sports Complex westbound',
-    position: { lat: 13.7758375, lng: 121.0444844 },
-  },
-  {
-    baseOrder: 24,
-    name: 'Q2JJ+W9P San Pascual, Batangas',
-    shortLabel: 'Q2JJ+W9P',
-    subtitle: 'Caltex San Pascual westbound',
-    position: { lat: 13.7823375, lng: 121.0309531 },
-  },
-  {
-    baseOrder: 25,
-    name: 'Q2QC+4F9 San Pascual, Batangas',
-    shortLabel: 'Q2QC+4F9',
-    subtitle: 'San Pascual Market westbound',
+    baseOrder: 17,
+    name: 'In front of San Pascual Public Market',
+    shortLabel: 'San Pascual Market',
+    subtitle: 'San Pascual Public Market westbound',
     position: { lat: 13.7877875, lng: 121.0212344 },
   },
   {
-    baseOrder: 26,
-    name: 'Q2QC+83P San Pascual, Batangas',
-    shortLabel: 'Q2QC+83P',
+    baseOrder: 18,
+    name: 'WalterMart San Pascual',
+    shortLabel: 'WalterMart SP',
     subtitle: 'WalterMart San Pascual westbound',
     position: { lat: 13.7883375, lng: 121.0202031 },
   },
   {
-    baseOrder: 27,
-    name: 'Q2R6+68H Bauan, Batangas',
-    shortLabel: 'Q2R6+68H',
-    subtitle: 'Citimart Bauan westbound',
+    baseOrder: 19,
+    name: 'Past Citimart Bauan & Petron Bauan',
+    shortLabel: 'Citimart / Petron Bauan',
+    subtitle: 'Bauan Poblacion westbound',
     position: { lat: 13.7905625, lng: 121.0108594 },
   },
   {
-    baseOrder: 28,
-    name: 'Q2V6+325 Bauan, Batangas',
-    shortLabel: 'Q2V6+325',
-    subtitle: 'Bauan Poblacion northbound loop',
-    position: { lat: 13.7926375, lng: 121.0101094 },
-  },
-  {
-    baseOrder: 29,
-    name: 'Q2V4+9WJ Bauan, Batangas',
-    shortLabel: 'Q2V4+9WJ',
-    subtitle: 'F. Mangobos St / Bauan Municipal Hall',
-    position: { lat: 13.7934625, lng: 121.0072656 },
-  },
-  {
-    baseOrder: 30,
-    name: 'Q2R4+HW3 Bauan, Batangas',
-    shortLabel: 'Q2R4+HW3 (Start)',
-    subtitle: '[AT BAUAN STARTING POINT AGAIN]',
+    baseOrder: 20,
+    name: 'In front of BPI Bauan / Bauan Plaza',
+    shortLabel: 'BPI Bauan (Return)',
+    subtitle: 'J.P. Rizal St., Bauan · Final Return Terminal',
     position: { lat: 13.7913875, lng: 121.0072969 },
     isOriginBauan: true,
   },
@@ -344,14 +276,14 @@ const RETURN_WAYPOINTS: CorridorWaypoint[] = [
 
 const CORRIDOR_WAYPOINTS: CorridorWaypoint[] = [...OUTBOUND_WAYPOINTS, ...RETURN_WAYPOINTS];
 
-// Outbound routing points (1..14 = 12 intermediates <= 25 Routes API max)
+// Outbound routing points (1..12 <= 25 Routes API max)
 const OUTBOUND_FALLBACK_POSITIONS: google.maps.LatLngLiteral[] = OUTBOUND_WAYPOINTS.map(
   (wp) => wp.position
 );
 
-// Return routing points (14 -> 15..30 = 15 intermediates <= 25 Routes API max)
+// Return routing points (12 -> 13..20 <= 25 Routes API max)
 const RETURN_ROUTING_POSITIONS: google.maps.LatLngLiteral[] = [
-  OUTBOUND_WAYPOINTS[13].position, // Stop 14: [GOING BACK TO BAUAN FROM HERE]
+  OUTBOUND_WAYPOINTS[OUTBOUND_WAYPOINTS.length - 1].position,
   ...RETURN_WAYPOINTS.map((wp) => wp.position),
 ];
 
@@ -454,7 +386,7 @@ let persistedCorridorLeg: 'outbound' | 'return' | 'full' | null = null;
 let persistedTerminalId: string | null = null;
 
 function getRouteCacheKey(corridorLeg: 'outbound' | 'return' | 'full'): string {
-  return `hw-v6-${corridorLeg}`;
+  return `corridor-v7-${corridorLeg}`;
 }
 
 // 90s in-memory cache for TRAFFIC_AWARE + speedPaths Routes API responses keyed by leg & bounds
@@ -621,7 +553,7 @@ interface CorridorMapInnerProps {
   approachingVehicles: ApproachingVehicleTelemetry[];
   bayCoordinates: Record<
     number,
-    { position: google.maps.LatLngLiteral; label: string; isBus?: boolean }
+    { position: google.maps.LatLngLiteral; label: string; shortTag: string }
   >;
   activeBayNumbers: number[];
   merchantPins: Array<{
@@ -758,7 +690,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
       corridorLeg === 'outbound'
         ? OUTBOUND_WAYPOINTS
         : corridorLeg === 'return'
-        ? [OUTBOUND_WAYPOINTS[13], ...RETURN_WAYPOINTS]
+        ? RETURN_WAYPOINTS
         : CORRIDOR_WAYPOINTS;
     return list.map((wp) => {
       const basePos = resolvedStops[wp.baseOrder] || wp.position;
@@ -828,7 +760,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
     []
   );
 
-  // Fetch and cache the clean BW Line corridor polyline from Google Maps Routes API
+  // Fetch and cache the clean corridor polyline from Google Maps Routes API
   useEffect(() => {
     if (!map || !routesLib || apiStatus !== APILoadingStatus.LOADED) return;
 
@@ -855,8 +787,8 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
 
     let cancelled = false;
     onRouteSummary({
-      distanceKm: corridorLeg === 'full' ? '22.3' : corridorLeg === 'return' ? '11.5' : '10.8',
-      durationMins: corridorLeg === 'full' ? 69 : corridorLeg === 'return' ? 39 : 30,
+      distanceKm: corridorLeg === 'full' ? '21.6' : corridorLeg === 'return' ? '10.8' : '10.8',
+      durationMins: corridorLeg === 'full' ? 59 : corridorLeg === 'return' ? 30 : 29,
       fromCache: false,
       error: null,
       loading: true,
@@ -875,11 +807,8 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
         ? '2-296 J.P. Rizal Street, Poblacion, Bauan, Batangas, Philippines'
         : OUTBOUND_FALLBACK_POSITIONS[0],
       destination: OUTBOUND_FALLBACK_POSITIONS[OUTBOUND_FALLBACK_POSITIONS.length - 1],
-      intermediates: OUTBOUND_FALLBACK_POSITIONS.slice(1, -1).map((pos, idx) => ({
-        location:
-          useAddressStrings && idx === 0
-            ? '1-9 J.P. Rizal Street, Poblacion, Bauan, Batangas, Philippines'
-            : pos,
+      intermediates: OUTBOUND_FALLBACK_POSITIONS.slice(1, -1).map((pos) => ({
+        location: pos,
       })),
       travelMode: routesLib.TravelMode.DRIVING,
       routingPreference: 'TRAFFIC_UNAWARE',
@@ -1010,7 +939,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
             distanceKm: '—',
             durationMins: 0,
             fromCache: false,
-            error: 'Google Maps Routes API returned 0 routes for the 30-stop BW Line waypoints.',
+            error: 'Google Maps Routes API returned 0 routes for the Bauan – Batangas corridor waypoints.',
             loading: false,
           });
           return;
@@ -1181,8 +1110,8 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
           corridorLeg,
           routeId:
             corridorLeg === 'return'
-              ? 'route-batangas-bauan-trad'
-              : 'route-bauan-bayan-trad',
+              ? 'route-batangas-bauan'
+              : 'route-bauan-batangas',
           distanceMeters: totalDist,
           durationMillis: totalDur,
           staticDurationMillis: totalStatic,
@@ -1321,10 +1250,10 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
     const offlineSnapshot = loadOfflineCorridorStops();
     const fallbackStops =
       corridorLeg === 'outbound'
-        ? offlineSnapshot.outboundBayanStops
+        ? offlineSnapshot.outboundBauanStops
         : corridorLeg === 'return'
-        ? offlineSnapshot.returnBayanStops
-        : [...offlineSnapshot.outboundBayanStops, ...offlineSnapshot.returnBayanStops];
+        ? offlineSnapshot.returnBauanStops
+        : [...offlineSnapshot.outboundBauanStops, ...offlineSnapshot.returnBauanStops];
 
     return (
       <div className="w-full h-full overflow-y-auto no-scrollbar p-4 sm:p-5 bg-cyan-50/90 text-cyan-950 flex flex-col justify-between gap-3">
@@ -1336,7 +1265,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
             </h4>
             <p className="text-[11px] text-amber-900 break-words">
               {mapsErrorBanner ||
-                'Showing locally cached West (BW) Line corridor stops & Bolbok transfer guidance. All bay queues, reporting, and simulation controls remain active.'}
+                'Showing locally cached Bauan – San Pascual – Batangas City corridor stops & Bolbok transfer guidance. All route queues, reporting, and simulation controls remain active.'}
             </p>
           </div>
         </div>
@@ -1345,10 +1274,10 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="px-2 py-0.5 rounded bg-cyan-700 text-white text-[10px] font-black uppercase">
               {corridorLeg === 'outbound'
-                ? 'OUTBOUND (1→14): Bauan → Batangas City'
+                ? 'OUTBOUND: Bauan → Batangas City'
                 : corridorLeg === 'return'
-                ? 'RETURN (15→30): Going Back to Bauan'
-                : 'FULL LOOP (1→30): Bauan → Batangas City → Bauan'}
+                ? 'RETURN: Batangas City → Bauan'
+                : 'FULL LOOP: Bauan ⇄ Batangas City'}
             </span>
             <span className="text-[10px] font-bold text-cyan-700">
               Cached Offline Stop Guide ({fallbackStops.length} Stops)
@@ -1403,21 +1332,21 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
           setActiveHotspotInfoId(null);
         }}
       >
-        {/* Ordered 30-Stop Corridor Waypoint Markers (Offsets Stop 1 vs Stop 30 slightly at Bauan Starting Point) */}
+        {/* Ordered Corridor Waypoint Markers */}
         {orderedLandmarks.map((lm) => {
           const isActiveStop = activeStopInfo?.baseOrder === lm.baseOrder;
           const showInlineLabel = mapZoom >= 15 || isActiveStop;
           const startLoopOffsetClass =
             lm.baseOrder === 1
               ? 'translate-x-2 translate-y-1.5'
-              : lm.baseOrder === 30
+              : lm.baseOrder === 20
               ? '-translate-x-2 -translate-y-1.5'
               : '';
           return (
             <AdvancedMarker
               key={`${corridorLeg}-${lm.baseOrder}`}
               position={lm.position}
-              zIndex={isActiveStop ? 48 : lm.isTransfer ? 35 : lm.baseOrder === 30 ? 25 : 22}
+              zIndex={isActiveStop ? 48 : lm.isTransfer ? 35 : lm.baseOrder === 20 ? 25 : 22}
               title={`${lm.displayOrder}. ${lm.name}`}
               onClick={() => {
                 playChime('click');
@@ -1455,7 +1384,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
           );
         })}
 
-        {/* Batangas Grand Central Terminal Marker (Compact icon pin when zoomed out to prevent Bay 1/3 overlap) */}
+        {/* Batangas Grand Central Terminal Marker (Compact icon pin when zoomed out to prevent route marker overlap) */}
         <AdvancedMarker
           position={GRAND_TERMINAL_POSITION}
           zIndex={showGrandTerminalInfo ? 46 : 26}
@@ -1480,7 +1409,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
           </div>
         </AdvancedMarker>
 
-        {/* Loading Bay Pins (Staggered around terminal hub; only active bay shows full detail at overview zoom) */}
+        {/* Route Origin/Landmark Pins */}
         {showBays &&
           activeBayNumbers.map((bNum) => {
             const coord = bayCoordinates[bNum];
@@ -1491,8 +1420,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
             const currentStatus =
               composite?.activeQueue?.current_occupancy_status || 'Maluwag';
             const count = composite?.activeQueue?.current_passenger_count || 0;
-            const cap =
-              composite?.activeVehicle?.max_passenger_capacity || (coord.isBus ? 49 : 18);
+            const cap = composite?.activeVehicle?.max_passenger_capacity || 18;
             const isSelected = selectedBayNumber === bNum;
             const showFullBay = isSelected || mapZoom >= 15;
 
@@ -1504,7 +1432,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
 
             return (
               <AdvancedMarker
-                key={`bay-${bNum}`}
+                key={`route-pin-${bNum}`}
                 position={coord.position}
                 zIndex={isSelected ? 55 : 29}
                 title={coord.label}
@@ -1516,21 +1444,17 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
                 <div
                   className={`rounded-lg border-2 shadow-md text-[10px] font-black cursor-pointer transition-transform ${
                     showFullBay ? 'px-2 py-1' : 'px-1.5 py-0.5'
-                  } ${isSelected ? 'scale-105 ring-2 ring-cyan-300' : 'hover:scale-105'} ${
-                    coord.isBus
-                      ? 'bg-purple-900 text-purple-100 border-purple-200'
-                      : statusBg
-                  }`}
+                  } ${isSelected ? 'scale-105 ring-2 ring-cyan-300' : 'hover:scale-105'} ${statusBg}`}
                 >
                   {showFullBay ? (
                     <>
-                      <div>{coord.isBus ? `BUS ${bNum}` : `BAY ${bNum}`}</div>
+                      <div>{coord.shortTag}</div>
                       <div className="font-mono text-[9px] opacity-95">
                         {count}/{cap}
                       </div>
                     </>
                   ) : (
-                    <span>{coord.isBus ? `B${bNum}` : `B${bNum}`}</span>
+                    <span>{coord.shortTag}</span>
                   )}
                 </div>
               </AdvancedMarker>
@@ -1687,9 +1611,8 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
 
                   <div>
                     <p className="font-extrabold text-xs text-cyan-950">{hotspot.name}</p>
-                    <p className="text-[11px] text-slate-600 font-mono">
-                      {hotspot.currentSpeedKph} km/h (free-flow {hotspot.freeFlowSpeedKph} km/h) · +
-                      {hotspot.delayMinsPerKm.toFixed(1)} min/km
+                    <p className="text-[11px] text-slate-600 tabular-nums">
+                      {hotspot.currentSpeedKph} km/h · +{Math.max(1, Math.round(hotspot.delayMinsPerKm * 1.8))} min delay
                     </p>
                   </div>
 
@@ -1791,7 +1714,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
               </span>
               <p className="font-extrabold text-xs">Batangas Grand Central Terminal</p>
               <p className="text-[11px] text-slate-600">
-                Reached directly by BW-02 Modern Jeepneys or via transfer at Stop 9 (Diversion Road).
+                Reached via connecting jeepneys from Across Diversion Road (Bolbok).
               </p>
             </div>
           </InfoWindow>
@@ -1840,7 +1763,7 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-bold">
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                Smooth (Maluwag)
+                Smooth (Luwag)
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -1869,10 +1792,10 @@ const CorridorMapInner: React.FC<CorridorMapInnerProps> = ({
         type="button"
         onClick={handleRecenterRoute}
         className="absolute bottom-4 left-3 z-10 px-3 py-2 min-h-[44px] rounded-xl bg-white/95 hover:bg-white text-cyan-950 border border-cyan-200 shadow-lg text-xs font-black flex items-center gap-1.5 cursor-pointer"
-        title="Fit West (BW) Line Corridor"
+        title="Fit Bauan – Batangas Corridor"
       >
         <LocateFixed className="w-4 h-4 text-cyan-600 shrink-0" />
-        <span>Fit BW Route</span>
+        <span>Fit Corridor</span>
       </button>
     </div>
   );
@@ -1896,6 +1819,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
     hotspotsLive,
     trafficUpdatedAtMs,
     currentTimeMs,
+    pitchModeEnabled,
   } = useApp();
   const apiKey = useMemo(() => getGoogleMapsApiKey(), []);
 
@@ -1969,46 +1893,46 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
     setCachedPathLength(path.length);
   }, []);
 
-  // Loading bay real lat/lng coordinates (staggered around terminal hubs to avoid overlapping pins)
+  // Route origin/terminal landmark pins (Bauan -> San Pascual -> Batangas City)
   const bayCoordinates = useMemo<
-    Record<number, { position: google.maps.LatLngLiteral; label: string; isBus?: boolean }>
+    Record<number, { position: google.maps.LatLngLiteral; label: string; shortTag: string }>
   >(() => {
     const coords: Record<
       number,
-      { position: google.maps.LatLngLiteral; label: string; isBus?: boolean }
+      { position: google.maps.LatLngLiteral; label: string; shortTag: string }
     > = isBauanTerminal
       ? {
           1: {
-            position: { lat: 13.7938, lng: 121.0067 },
-            label: 'Bay 1: BW-02 Grand Terminal (Modern)',
+            position: { lat: 13.7913875, lng: 121.0072969 },
+            label: 'Bauan – Batangas (Origin · In front of BPI Bauan)',
+            shortTag: 'Bauan–Bat',
           },
           2: {
-            position: { lat: 13.7896, lng: 121.0085 },
-            label: 'Bay 2: BW-02 Bayan / Rizal Ave (Trad.)',
+            position: { lat: 13.7905625, lng: 121.0096406 },
+            label: 'Lemery – Batangas (Passing · Petron / BPI Bauan)',
+            shortTag: 'Lemery–Bat',
           },
           3: {
-            position: { lat: 13.7938, lng: 121.0105 },
-            label: 'Bay 3: BW-05/04 Mabini–Lemery Passing',
-          },
-          4: {
-            position: { lat: 13.7898, lng: 121.0054 },
-            label: 'Bay 4: BW-04 Lemery–Grand Terminal Bus',
-            isBus: true,
+            position: { lat: 13.7904625, lng: 121.0111094 },
+            label: 'Mabini – Batangas (Passing · Citimart / BPI Bauan)',
+            shortTag: 'Mabini–Bat',
           },
         }
       : {
           1: {
-            position: { lat: 13.7931, lng: 121.0596 },
-            label: 'Bay 1: BW-02 Bauan Plaza (Modern)',
+            position: { lat: 13.7563625, lng: 121.0579844 },
+            label: 'Batangas – Bauan (Baymall / Jollibee Rizal Ave.)',
+            shortTag: 'Bat–Bauan',
           },
           2: {
-            position: { lat: 13.7544, lng: 121.0604 },
-            label: 'Bay 2: BW-02 Bayan–Bauan (Trad.)',
+            position: { lat: 13.76415, lng: 121.05595 },
+            label: 'Batangas – Lemery (Shell Lawas Terminal)',
+            shortTag: 'Bat–Lemery',
           },
           3: {
-            position: { lat: 13.7895, lng: 121.0637 },
-            label: 'Bay 3: BW-04/05 Bauan–Lemery Bus',
-            isBus: true,
+            position: { lat: 13.756022, lng: 121.051742 },
+            label: 'Batangas – Mabini (Total Gas Station / Near BatStateU Pablo Borbon)',
+            shortTag: 'Bat–Mabini',
           },
         };
     return coords;
@@ -2038,83 +1962,63 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
       const e1 = adjust(Math.max(1, Math.round(3 - step * 2)));
       const e2 = adjust(Math.max(1, Math.round(4 - step * 2)));
       const e3 = adjust(Math.max(2, Math.round(5 - step * 2)));
-      const e4 = adjust(Math.max(2, Math.round(5 - step * 2)));
       return [
         {
-          vehicleId: 'veh-app-bau-02',
+          vehicleId: 'veh-bau-119',
           plateNumber: 'DYB-1192',
-          bodyNumber: 'BW02-119',
+          bodyNumber: 'BBJ-119',
           driverName: 'Mario Evangelista',
-          routeId: 'route-bauan-bayan-trad',
-          routeCode: 'BW-02',
-          routeName: 'BW-02: Bauan — Batangas City Bayan',
+          routeId: 'route-bauan-batangas',
+          routeCode: 'Bauan – Batangas',
+          routeName: 'Bauan – Batangas (Originating · BPI Bauan)',
           vehicleType: 'Traditional_Jeepney',
-          bayNumber: 2,
+          bayNumber: 1,
           currentEtaMinutes: e1.adjustedMinutes,
           baselineEtaMinutes: e1.baselineMinutes,
           trafficStatusLabel: e1.statusLabel,
           speedKmh: Math.max(8, Math.round(30 / trafficEtaMultiplier)),
           distanceKm: 1.1,
-          currentLocationName: 'Manghinao Bridge Crossing → Bauan Plaza',
-          progressFraction: 0.05 + step * 0.04,
-          fallbackLatLng: { lat: 13.7928, lng: 121.0025 },
+          currentLocationName: 'In front of BPI Bauan → Petron Bauan',
+          progressFraction: 0.08 + step * 0.04,
+          fallbackLatLng: { lat: 13.7908, lng: 121.0089 },
         },
         {
-          vehicleId: 'veh-app-bau-01',
-          plateNumber: 'DXA-6410',
-          bodyNumber: 'BW02-064',
-          driverName: 'Efren Dolor',
-          routeId: 'route-bauan-grand-modern',
-          routeCode: 'BW-02',
-          routeName: 'BW-02: Bauan — Batangas Grand Central Terminal',
-          vehicleType: 'Modern_Jeepney',
-          bayNumber: 1,
+          vehicleId: 'veh-lem-218',
+          plateNumber: 'DXB-2180',
+          bodyNumber: 'LBJ-218',
+          driverName: 'Berting Hernandez',
+          routeId: 'route-lemery-batangas',
+          routeCode: 'Lemery – Batangas',
+          routeName: 'Lemery – Batangas (Passing · Via Bauan & San Pascual)',
+          vehicleType: 'Traditional_Jeepney',
+          bayNumber: 2,
           currentEtaMinutes: e2.adjustedMinutes,
           baselineEtaMinutes: e2.baselineMinutes,
           trafficStatusLabel: e2.statusLabel,
-          speedKmh: Math.max(9, Math.round(36 / trafficEtaMultiplier)),
-          distanceKm: 1.6,
-          currentLocationName: 'Between Bauan Plaza & WalterMart San Pascual',
-          progressFraction: 0.21 + step * 0.04,
-          fallbackLatLng: { lat: 13.7916, lng: 121.0185 },
+          speedKmh: Math.max(9, Math.round(34 / trafficEtaMultiplier)),
+          distanceKm: 1.8,
+          currentLocationName: 'Past Citimart Bauan → WalterMart San Pascual',
+          progressFraction: 0.25 + step * 0.04,
+          fallbackLatLng: { lat: 13.7889, lng: 121.0185 },
         },
         {
-          vehicleId: 'veh-app-bau-03',
-          plateNumber: 'DXB-2280',
-          bodyNumber: 'BW05-228',
-          driverName: 'Rodelio Ilagan',
-          routeId: 'route-bauan-passing-corridor',
-          routeCode: 'BW-05 / BW-04',
-          routeName: 'BW-05 / BW-04: Passing Mabini & Lemery Corridor',
+          vehicleId: 'veh-mab-314',
+          plateNumber: 'DXB-3148',
+          bodyNumber: 'MBJ-314',
+          driverName: 'Mang Carding Morales',
+          routeId: 'route-mabini-batangas',
+          routeCode: 'Mabini – Batangas',
+          routeName: 'Mabini – Batangas (Passing · Via Bauan & San Pascual)',
           vehicleType: 'Traditional_Jeepney',
           bayNumber: 3,
           currentEtaMinutes: e3.adjustedMinutes,
           baselineEtaMinutes: e3.baselineMinutes,
           trafficStatusLabel: e3.statusLabel,
-          speedKmh: Math.max(8, Math.round(34 / trafficEtaMultiplier)),
-          distanceKm: 2.1,
-          currentLocationName: 'Caltex San Pascual → Bolbok Diversion Rd',
-          progressFraction: 0.43 + step * 0.04,
-          fallbackLatLng: { lat: 13.7825, lng: 121.0462 },
-        },
-        {
-          vehicleId: 'veh-app-bau-04',
-          plateNumber: 'NAX-7120',
-          bodyNumber: 'BW04-JAM712',
-          driverName: 'Rico Marasigan',
-          routeId: 'route-bauan-grand-bus',
-          routeCode: 'BW-04',
-          routeName: 'BW-04: Lemery — Grand Central Terminal Bus',
-          vehicleType: 'Provincial_Bus',
-          bayNumber: isBauanTerminal ? 4 : 3,
-          currentEtaMinutes: e4.adjustedMinutes,
-          baselineEtaMinutes: e4.baselineMinutes,
-          trafficStatusLabel: e4.statusLabel,
-          speedKmh: Math.max(11, Math.round(52 / trafficEtaMultiplier)),
-          distanceKm: 3.4,
-          currentLocationName: 'Bolbok → Caedo (Calicanto)',
-          progressFraction: 0.65 + step * 0.04,
-          fallbackLatLng: { lat: 13.7720, lng: 121.0553 },
+          speedKmh: Math.max(8, Math.round(32 / trafficEtaMultiplier)),
+          distanceKm: 2.4,
+          currentLocationName: 'San Pascual Public Market → Diversion Road (Bolbok)',
+          progressFraction: 0.52 + step * 0.04,
+          fallbackLatLng: { lat: 13.7765, lng: 121.0412 },
         },
       ];
     }
@@ -2124,100 +2028,100 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
     const r3 = adjust(Math.max(2, Math.round(6 - step * 2)));
     return [
       {
-        vehicleId: 'veh-app-bat-02',
-        plateNumber: 'DXB-3159',
-        bodyNumber: 'BW05-315',
-        driverName: 'Mang Lando De Torres',
-        routeId: 'route-batangas-bauan-trad',
-        routeCode: 'BW-05 / BW-02',
-        routeName: 'BW-02 / BW-05: Batangas City Bayan — Bauan Plaza',
-        vehicleType: 'Traditional_Jeepney',
-        bayNumber: 2,
+        vehicleId: 'veh-bat-301',
+        plateNumber: 'DXA-3015',
+        bodyNumber: 'BBJ-301',
+        driverName: 'Kuya Aris Atienza',
+        routeId: 'route-batangas-bauan',
+        routeCode: 'Batangas – Bauan',
+        routeName: 'Batangas – Bauan (Baymall / Jollibee Rizal Ave.)',
+        vehicleType: 'Modern_Jeepney',
+        bayNumber: 1,
         currentEtaMinutes: r1.adjustedMinutes,
         baselineEtaMinutes: r1.baselineMinutes,
         trafficStatusLabel: r1.statusLabel,
         speedKmh: Math.max(8, Math.round(28 / trafficEtaMultiplier)),
         distanceKm: 1.9,
-        currentLocationName: 'WalterMart Lawas → Caedo (Calicanto)',
+        currentLocationName: 'WalterMart Lawas → Caedo Commercial Center',
         progressFraction: 0.17 + step * 0.04,
         fallbackLatLng: { lat: 13.7655, lng: 121.0558 },
       },
       {
-        vehicleId: 'veh-app-bat-01',
-        plateNumber: 'DXA-3015',
-        bodyNumber: 'BW02-301',
-        driverName: 'Kuya Aris Atienza',
-        routeId: 'route-batangas-bauan-modern',
-        routeCode: 'BW-02',
-        routeName: 'BW-02: Grand Central Terminal — Bauan Plaza',
-        vehicleType: 'Modern_Jeepney',
-        bayNumber: 1,
+        vehicleId: 'veh-bat-412',
+        plateNumber: 'DXB-4129',
+        bodyNumber: 'LBJ-412',
+        driverName: 'Mang Lando De Torres',
+        routeId: 'route-batangas-lemery',
+        routeCode: 'Batangas – Lemery',
+        routeName: 'Batangas – Lemery (Shell Lawas Terminal)',
+        vehicleType: 'Traditional_Jeepney',
+        bayNumber: 2,
         currentEtaMinutes: r2.adjustedMinutes,
         baselineEtaMinutes: r2.baselineMinutes,
         trafficStatusLabel: r2.statusLabel,
-        speedKmh: Math.max(10, Math.round(40 / trafficEtaMultiplier)),
+        speedKmh: Math.max(10, Math.round(38 / trafficEtaMultiplier)),
         distanceKm: 1.4,
-        currentLocationName: 'Bolbok Diversion → Caltex San Pascual',
+        currentLocationName: 'Diversion Road (Bolbok) → San Pascual Public Market',
         progressFraction: 0.48 + step * 0.04,
         fallbackLatLng: { lat: 13.7825, lng: 121.0462 },
       },
       {
-        vehicleId: 'veh-app-bat-03',
-        plateNumber: 'NCL-4082',
-        bodyNumber: 'BW04-DLTB408',
-        driverName: 'Nestor De Chavez',
-        routeId: 'route-batangas-bauan-bus',
-        routeCode: 'BW-04',
-        routeName: 'BW-04: Grand Terminal — Bauan & Lemery',
-        vehicleType: 'Provincial_Bus',
-        bayNumber: isBauanTerminal ? 4 : 3,
+        vehicleId: 'veh-bat-519',
+        plateNumber: 'DXB-5194',
+        bodyNumber: 'MBJ-519',
+        driverName: 'Ramoncito Atienza',
+        routeId: 'route-batangas-mabini',
+        routeCode: 'Batangas – Mabini',
+        routeName: 'Batangas – Mabini (Total / BatStateU Pablo Borbon)',
+        vehicleType: 'Traditional_Jeepney',
+        bayNumber: 3,
         currentEtaMinutes: r3.adjustedMinutes,
         baselineEtaMinutes: r3.baselineMinutes,
         trafficStatusLabel: r3.statusLabel,
-        speedKmh: Math.max(12, Math.round(58 / trafficEtaMultiplier)),
+        speedKmh: Math.max(10, Math.round(36 / trafficEtaMultiplier)),
         distanceKm: 3.1,
-        currentLocationName: 'WalterMart San Pascual → Bauan Plaza',
+        currentLocationName: 'WalterMart San Pascual → Petron Bauan',
         progressFraction: 0.78 + step * 0.04,
-        fallbackLatLng: { lat: 13.7916, lng: 121.0185 },
+        fallbackLatLng: { lat: 13.7905, lng: 121.0155 },
       },
     ];
-  }, [telemetryTime, corridorLeg, isBauanTerminal, trafficEtaMultiplier]);
+  }, [telemetryTime, corridorLeg, trafficEtaMultiplier]);
 
-  // Along-route Merchant Pins offset south of the highway so they never cover stop pins 1–9
+  // Along-route Merchant Pins offset south of the highway so they never cover stop pins
   const merchantPins = useMemo(
     () => [
-      {
-        id: 'ad-manghinao-bakery',
-        name: 'Manghinao Heritage Panaderia',
-        category: 'Bakery & Pastries',
-        landmark: 'Manghinao Bridge Crossing (Stop 1)',
-        discount: 'B1T1 BREAD',
-        code: 'BONETE2X',
-        position: { lat: 13.7912, lng: 120.9964 },
-      },
       {
         id: 'ad-bauan-lomi',
         name: 'Lomi King Bauan Plaza',
         category: 'Batangas Lomi & Chicharon',
-        landmark: 'Bauan Plaza Terminal (Stop 2)',
+        landmark: 'In front of BPI Bauan / Bauan Plaza',
         discount: 'FREE TOPPINGS',
         code: 'BAUANLOMI',
-        position: { lat: 13.7892, lng: 121.0124 },
+        position: { lat: 13.7892, lng: 121.0078 },
+      },
+      {
+        id: 'ad-manghinao-bakery',
+        name: 'Poblacion Bauan Heritage Panaderia',
+        category: 'Bakery & Pastries',
+        landmark: 'In front of Petron Bauan / Past Citimart Bauan',
+        discount: 'B1T1 BREAD',
+        code: 'BONETE2X',
+        position: { lat: 13.7891, lng: 121.0124 },
       },
       {
         id: 'ad-sanpascual-lomi',
         name: 'San Pascual Crispy Bagnet Lomi',
         category: 'Lomi & Grill',
-        landmark: 'San Pascual Palengke / WalterMart (Stop 3)',
+        landmark: 'In front of San Pascual Public Market / WalterMart San Pascual',
         discount: '₱25 OFF',
         code: 'SANPASCUAL25',
-        position: { lat: 13.7888, lng: 121.0282 },
+        position: { lat: 13.7868, lng: 121.0222 },
       },
       {
         id: 'ad-calicanto-bulalo',
         name: 'Caedo–Lawas Bulalo & Goto Express',
         category: 'Native Carinderia',
-        landmark: 'Caedo / WalterMart Lawas (Stops 6–7)',
+        landmark: 'Caedo Commercial Center / WalterMart Lawas',
         discount: '₱30 OFF',
         code: 'CAEDOBULALO30',
         position: { lat: 13.7652, lng: 121.0522 },
@@ -2237,54 +2141,48 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
   return (
     <div className="space-y-4">
       {/* Map Control & Direction Header Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+      <div className="bg-[var(--surface)] p-3.5 sm:p-4 rounded-2xl border border-[var(--line)] shadow-xs space-y-3">
         <div className="flex flex-col gap-3">
           <div className="flex items-start sm:items-center gap-2.5 w-full min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-cyan-600/20">
+            <div className="h-9 w-9 rounded-xl bg-[var(--brand-700)] text-white flex items-center justify-center shrink-0">
               <Compass className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="font-extrabold text-xs sm:text-sm text-cyan-950 flex flex-wrap items-center gap-1.5">
+              <h3 className="font-bold text-[15px] text-[var(--ink)] flex flex-wrap items-center gap-1.5">
                 <span>{activeTerminal.name}</span>
-                <span className="bg-cyan-700 text-white text-[9px] font-black px-2 py-0.5 rounded-md uppercase shrink-0">
-                  WEST (BW) LINE • {routeSummary.distanceKm} KM
-                </span>
-                <span className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase flex items-center gap-1 shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-                  Google Maps Live
+                <span className="bg-[var(--brand-700)] text-white text-[11px] font-semibold px-2 py-0.5 rounded-md shrink-0 tabular-nums">
+                  {routeSummary.distanceKm} km
                 </span>
               </h3>
-              <p className="text-[11px] text-[#64748B]">
+              <p className="text-[13px] text-[var(--ink-muted)] tabular-nums">
                 {routeSummary.loading
-                  ? 'Computing exact 30-stop corridor via Google Maps Routes API...'
+                  ? 'Loading Bauan – San Pascual – Batangas City corridor...'
                   : `${
                       corridorLeg === 'outbound'
-                        ? 'Outbound (Stops 1–14): BPI Bauan ➔ Jollibee Batangas'
+                        ? 'Outbound: Bauan → San Pascual → Batangas City'
                         : corridorLeg === 'return'
-                        ? 'Return (Stops 15–30): Going Back to Bauan Starting Point'
-                        : 'Full Loop (Stops 1–30): Bauan ➔ Batangas City ➔ Bauan'
-                    } (~${routeSummary.durationMins} mins${
-                      routeSummary.fromCache || cachedPathLength > 0 ? ' • Cached Route' : ''
-                    })`}
+                        ? 'Return: Batangas City → San Pascual → Bauan'
+                        : 'Full loop: Bauan ⇄ San Pascual ⇄ Batangas City'
+                    } (~${routeSummary.durationMins} min)`}
               </p>
             </div>
           </div>
 
-          {/* Direction Leg Toggle (Outbound 1-14 / Return 15-30 / Full 1-30) */}
-          <div className="grid grid-cols-3 items-center gap-1 bg-cyan-50 border border-cyan-200 p-1 rounded-xl w-full">
+          {/* Direction Leg Toggle (Outbound / Return / Full Loop) */}
+          <div className="grid grid-cols-3 items-center gap-1 bg-[var(--accent-soft)] border border-[var(--line)] p-1 rounded-xl w-full">
             <button
               type="button"
               onClick={() => {
                 playChime('click');
                 updateCorridorLeg('outbound');
               }}
-              className={`px-2 sm:px-3 py-2 rounded-lg text-[10px] sm:text-xs font-bold transition cursor-pointer min-h-[44px] sm:min-h-[38px] whitespace-nowrap truncate text-center ${
+              className={`px-2 sm:px-3 py-2 rounded-lg text-[13px] font-semibold transition cursor-pointer min-h-[44px] whitespace-nowrap truncate text-center ${
                 corridorLeg === 'outbound'
-                  ? 'bg-cyan-600 text-white shadow-xs'
-                  : 'text-cyan-950/75 hover:text-cyan-950'
+                  ? 'bg-[var(--brand-700)] text-white shadow-xs'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
-              Outbound (1–14)
+              Outbound
             </button>
             <button
               type="button"
@@ -2292,13 +2190,13 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
                 playChime('click');
                 updateCorridorLeg('return');
               }}
-              className={`px-2 sm:px-3 py-2 rounded-lg text-[10px] sm:text-xs font-bold transition cursor-pointer min-h-[44px] sm:min-h-[38px] whitespace-nowrap truncate text-center ${
+              className={`px-2 sm:px-3 py-2 rounded-lg text-[13px] font-semibold transition cursor-pointer min-h-[44px] whitespace-nowrap truncate text-center ${
                 corridorLeg === 'return'
-                  ? 'bg-cyan-700 text-white shadow-xs'
-                  : 'text-cyan-950/75 hover:text-cyan-950'
+                  ? 'bg-[var(--brand-700)] text-white shadow-xs'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
-              Return (15–30)
+              Return
             </button>
             <button
               type="button"
@@ -2306,33 +2204,33 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
                 playChime('click');
                 updateCorridorLeg('full');
               }}
-              className={`px-2 sm:px-3 py-2 rounded-lg text-[10px] sm:text-xs font-bold transition cursor-pointer min-h-[44px] sm:min-h-[38px] whitespace-nowrap truncate text-center ${
+              className={`px-2 sm:px-3 py-2 rounded-lg text-[13px] font-semibold transition cursor-pointer min-h-[44px] whitespace-nowrap truncate text-center ${
                 corridorLeg === 'full'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'text-cyan-950/75 hover:text-cyan-950'
+                  ? 'bg-[var(--brand-700)] text-white shadow-xs'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
-              Full Loop (1–30)
+              Full loop
             </button>
           </div>
         </div>
 
-        {/* Layer Filter Buttons + Clean Stop Key */}
-        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
+        {/* Layer Filter Buttons */}
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3 text-[13px]">
           <button
             type="button"
             onClick={() => {
               playChime('click');
               setShowBays(!showBays);
             }}
-            className={`px-2 sm:px-3 py-2 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap truncate ${
+            className={`px-2 sm:px-3 py-2 rounded-xl font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap truncate ${
               showBays
-                ? 'bg-cyan-700 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                ? 'bg-[var(--brand-700)] text-white shadow-xs'
+                : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)] border border-[var(--line)]'
             }`}
           >
-            <MapPin className="w-3.5 h-3.5 text-cyan-200 shrink-0" />
-            <span>Bays ({activeBayNumbers.length})</span>
+            <MapPin className="w-3.5 h-3.5 shrink-0" />
+            <span>Routes ({activeBayNumbers.length})</span>
           </button>
 
           <button
@@ -2341,14 +2239,14 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               playChime('click');
               setShowApproaching(!showApproaching);
             }}
-            className={`px-2 sm:px-3 py-2 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap truncate ${
+            className={`px-2 sm:px-3 py-2 rounded-xl font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap truncate ${
               showApproaching
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                ? 'bg-[var(--accent)] text-white shadow-xs'
+                : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)] border border-[var(--line)]'
             }`}
           >
-            <Bus className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
-            <span>Live PUV ({approachingVehicles.length})</span>
+            <Bus className="w-3.5 h-3.5 shrink-0" />
+            <span>Live jeeps ({approachingVehicles.length})</span>
           </button>
 
           <button
@@ -2357,10 +2255,10 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               playChime('click');
               setShowMerchants(!showMerchants);
             }}
-            className={`px-2 sm:px-3 py-2 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap truncate ${
+            className={`px-2 sm:px-3 py-2 rounded-xl font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] whitespace-nowrap truncate ${
               showMerchants
-                ? 'bg-amber-500 text-slate-950 font-black shadow-xs'
-                : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                ? 'bg-[var(--perk)] text-slate-950 font-bold shadow-xs'
+                : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)] border border-[var(--line)]'
             }`}
           >
             <Tag className="w-3.5 h-3.5 shrink-0" />
@@ -2370,42 +2268,48 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
       </div>
 
       {/* Non-blocking Diagnostic Banner for Routes API errors (when Map itself loaded) */}
-      {routeSummary.error && (
-        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2.5 shadow-xs">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+      {routeSummary.error && pitchModeEnabled && (
+        <div className="p-3.5 rounded-2xl bg-[var(--warn-bg)] border border-[var(--warn)]/40 text-[var(--warn-text)] text-xs flex items-start gap-2.5 shadow-xs">
+          <AlertTriangle className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" />
           <div className="min-w-0">
             <p className="font-bold">
-              Routes API Unavailable — Using Cached Stop Coordinates &amp; Live Bay Queues
+              Routes API Unavailable — Using Cached Stop Coordinates &amp; Live Route Queues
             </p>
-            <p className="text-[11px] text-amber-900 break-words mt-0.5">{routeSummary.error}</p>
+            <p className="text-[11px] break-words mt-0.5">{routeSummary.error}</p>
           </div>
         </div>
       )}
 
       {/* Responsive Split View: Map Viewport + Inspector Card side-by-side on lg: */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
-        {/* Real Google Map Viewport Container (CF2: explicit height) */}
-        <div className="lg:col-span-7 xl:col-span-8 relative w-full h-[380px] sm:h-[440px] md:h-[500px] lg:h-[580px] rounded-3xl bg-slate-100 border-2 border-slate-200 shadow-lg overflow-hidden">
+        {/* Real Google Map Viewport Container */}
+        <div className="lg:col-span-7 xl:col-span-8 relative w-full h-[380px] sm:h-[440px] md:h-[500px] lg:h-[580px] rounded-2xl bg-[var(--surface-subtle)] border border-[var(--line)] shadow-sm overflow-hidden">
         {!apiKey ? (
           (() => {
             const offlineSnapshot = loadOfflineCorridorStops();
             const fallbackStops =
               corridorLeg === 'outbound'
-                ? offlineSnapshot.outboundBayanStops
+                ? offlineSnapshot.outboundBauanStops
                 : corridorLeg === 'return'
-                ? offlineSnapshot.returnBayanStops
-                : [...offlineSnapshot.outboundBayanStops, ...offlineSnapshot.returnBayanStops];
+                ? offlineSnapshot.returnBauanStops
+                : [...offlineSnapshot.outboundBauanStops, ...offlineSnapshot.returnBauanStops];
             return (
-              <div className="w-full h-full overflow-y-auto no-scrollbar p-4 sm:p-5 bg-cyan-50 text-cyan-950 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-amber-300 rounded-2xl p-3.5 shadow-xs">
+              <div className="w-full h-full overflow-y-auto no-scrollbar p-4 sm:p-5 bg-[var(--accent-soft)] text-[var(--ink)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3.5 shadow-xs">
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    {pitchModeEnabled ? (
+                      <AlertTriangle className="w-5 h-5 text-[var(--warn)] shrink-0 mt-0.5" />
+                    ) : (
+                      <MapPin className="w-5 h-5 text-[var(--accent)] shrink-0 mt-0.5" />
+                    )}
                     <div className="space-y-1 min-w-0">
-                      <h4 className="font-black text-xs sm:text-sm text-amber-950">
-                        Corridor Simulation Map Active (API Key Not Configured)
+                      <h4 className="font-bold text-[15px] text-[var(--ink)]">
+                        {pitchModeEnabled
+                          ? 'Corridor Simulation Map Active (API Key Not Configured)'
+                          : 'Bauan ⇄ Batangas Corridor Map'}
                       </h4>
-                      <p className="text-[11px] text-amber-900">
-                        Showing locally cached West (BW) Line stops, simulated congestion segments &amp; hotspots. Last updated{' '}
+                      <p className="text-[14px] text-[var(--ink-muted)]">
+                        Showing Bauan – San Pascual – Batangas City stops &amp; traffic hotspots. Updated{' '}
                         {formatLastUpdatedAgo(trafficUpdatedAtMs, currentTimeMs)}.
                       </p>
                     </div>
@@ -2416,86 +2320,75 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
                       playChime('click');
                       setShowTrafficLayer(!showTrafficLayer);
                     }}
-                    className={`px-3.5 py-2 min-h-[42px] rounded-xl text-xs font-black border flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                    className={`px-3.5 py-2 min-h-[44px] rounded-xl text-[14px] font-semibold border flex items-center gap-1.5 cursor-pointer shrink-0 ${
                       showTrafficLayer
-                        ? 'bg-cyan-700 text-white border-cyan-800'
-                        : 'bg-cyan-50 text-cyan-950 border-cyan-300'
+                        ? 'bg-[var(--brand-700)] text-white border-[var(--brand-700)]'
+                        : 'bg-[var(--surface-subtle)] text-[var(--ink)] border-[var(--line)]'
                     }`}
                   >
                     <Activity className="w-4 h-4 shrink-0" />
-                    <span>Traffic {showTrafficLayer ? 'ON' : 'OFF'}</span>
+                    <span>Traffic {showTrafficLayer ? 'On' : 'Off'}</span>
                   </button>
                 </div>
 
                 {showTrafficLayer && (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                      <span className="font-black text-cyan-950 uppercase">
-                        Live / Simulated BW Segments
+                  <div className="bg-[var(--surface)] rounded-2xl border border-[var(--line)] p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                      <span className="font-semibold text-[var(--ink)]">
+                        Corridor traffic segments
                       </span>
-                      <span className="text-slate-500">
+                      <span className="text-[var(--ink-muted)]">
                         Updated {formatLastUpdatedAgo(trafficUpdatedAtMs, currentTimeMs)}
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {trafficSegments.map((seg) => {
                         const meta = TRAFFIC_LEVEL_META[seg.level];
+                        const addedMin = Math.max(1, Math.round(seg.delayMinsPerKm * 1.6));
                         return (
                           <div
                             key={seg.id}
-                            className="p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-[11px]"
+                            className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2 text-[13px]"
                           >
                             <div className="min-w-0">
-                              <p className="font-bold text-slate-900 truncate">{seg.label}</p>
-                              <p className="text-[10px] font-mono text-slate-600">
-                                {seg.speedKph}/{seg.freeFlowSpeedKph} km/h · +{seg.delayMinsPerKm.toFixed(1)}m/km
+                              <p className="font-semibold text-[var(--ink)] truncate">{seg.label}</p>
+                              <p className="text-[12px] tabular-nums text-[var(--ink-muted)]">
+                                {seg.speedKph} km/h · +{addedMin} min
                               </p>
                             </div>
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-black border shrink-0 ${meta.badgeClass}`}
+                              className={`px-2 py-0.5 rounded text-[11px] font-semibold border shrink-0 ${meta.badgeClass}`}
                             >
-                              {meta.label} ({seg.congestionScore})
+                              {meta.label}
                             </span>
                           </div>
                         );
                       })}
                     </div>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {hotspotsLive.slice(0, 4).map((h) => (
-                        <span
-                          key={h.id}
-                          className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
-                            TRAFFIC_LEVEL_META[h.level].badgeClass
-                          }`}
-                        >
-                          {h.shortName}: {h.congestionScore}
-                        </span>
-                      ))}
-                    </div>
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[13px]">
                   {fallbackStops.map((stop) => (
                     <div
                       key={stop.order}
-                      className={`p-2 rounded-xl border ${
+                      className={`p-2.5 rounded-xl border ${
                         stop.is_transfer_hub
-                          ? 'bg-amber-50 border-amber-400 text-amber-950'
-                          : 'bg-white border-cyan-200 text-slate-800'
+                          ? 'bg-[var(--warn-bg)] border-[var(--warn)]/40 text-[var(--warn-text)]'
+                          : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]'
                       }`}
                     >
-                      <p className="font-extrabold">
+                      <p className="font-semibold">
                         {stop.order}. {stop.name}
                       </p>
                       {stop.subtitle && (
-                        <p className="text-[10px] text-slate-500 mt-0.5">{stop.subtitle}</p>
+                        <p className="text-[12px] text-[var(--ink-muted)] mt-0.5">{stop.subtitle}</p>
                       )}
                     </div>
                   ))}
                 </div>
-                <div className="p-2.5 rounded-xl bg-amber-100 border border-amber-300 text-[11px] font-semibold text-amber-950 flex items-start gap-1.5">
-                  <ArrowLeftRight className="w-3.5 h-3.5 text-amber-800 shrink-0 mt-0.5" />
+                <div className="p-3 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn)]/40 text-[13px] font-medium text-[var(--warn-text)] flex items-start gap-2">
+                  <ArrowLeftRight className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" />
                   <span>{offlineSnapshot.bolbokTransferGuidance}</span>
                 </div>
               </div>
@@ -2506,7 +2399,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
             {routeSummary.loading && (
               <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-full bg-white/95 border border-cyan-200 shadow-md text-[11px] font-bold text-cyan-800 flex items-center gap-1.5 pointer-events-none">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-600" />
-                <span>Snapping BW Line to Palico–Balayan–Batangas Rd...</span>
+                <span>Snapping corridor to Palico–Balayan–Batangas Rd...</span>
               </div>
             )}
 
@@ -2547,47 +2440,23 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
       </div>
 
       {/* Selected Inspector Card (Stacked on Mobile/Tablet, Side-by-Side on Desktop) */}
-      <div className="lg:col-span-5 xl:col-span-4 bg-white rounded-3xl border border-slate-200 shadow-md p-4 sm:p-5 lg:max-h-[580px] lg:overflow-y-auto no-scrollbar transition-all">
+      <div className="lg:col-span-5 xl:col-span-4 bg-[var(--surface)] text-[var(--ink)] rounded-2xl border border-[var(--line)] shadow-sm p-4 sm:p-5 lg:max-h-[580px] lg:overflow-y-auto no-scrollbar transition-all">
         {selectedComposite && !selectedVehicle && !selectedMerchantVoucher && (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
               <div className="flex items-center gap-2 flex-wrap">
-                <span
-                  className={`px-3 py-1 rounded-xl font-black text-xs ${
-                    bayCoordinates[selectedComposite.activeQueue?.bay_number || 1]?.isBus
-                      ? 'bg-purple-900 text-purple-200 border border-purple-700'
-                      : 'bg-cyan-700 text-white'
-                  }`}
-                >
-                  {bayCoordinates[selectedComposite.activeQueue?.bay_number || 1]?.isBus
-                    ? `PASSING BUS BAY ${selectedComposite.activeQueue?.bay_number || 4}`
-                    : `LOADING BAY ${selectedComposite.activeQueue?.bay_number || 1}`}
+                <span className="px-2.5 py-1 rounded-lg font-semibold text-xs bg-[var(--brand-700)] text-white">
+                  {selectedComposite.route.is_passing_corridor
+                    ? 'Passing jeepney'
+                    : 'Origin loading'}
                 </span>
 
                 {selectedComposite.route.route_code && (
                   <span
-                    className="px-2.5 py-1 rounded-xl text-white font-black text-xs"
-                    style={{ backgroundColor: selectedComposite.route.line_color || '#0891B2' }}
+                    className="px-2.5 py-1 rounded-lg text-white font-semibold text-xs"
+                    style={{ backgroundColor: selectedComposite.route.line_color || '#0b5c70' }}
                   >
-                    {selectedComposite.route.route_code} • West (BW) Line
-                  </span>
-                )}
-
-                {selectedComposite.route.is_passing_corridor ? (
-                  <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 font-extrabold text-[11px] flex items-center gap-1">
-                    <GitBranch className="w-3 h-3 text-amber-700" />
-                    Passing Corridor • Pre-Loaded
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded-lg bg-cyan-50 text-cyan-900 border border-cyan-200 font-extrabold text-[11px]">
-                    Direct Origin Bay
-                  </span>
-                )}
-
-                {selectedComposite.route.bus_company && (
-                  <span className="px-2.5 py-1 rounded-xl bg-purple-100 text-purple-900 font-extrabold text-xs flex items-center gap-1 border border-purple-200">
-                    <Bus className="w-3.5 h-3.5 text-purple-700" />
-                    {selectedComposite.route.bus_company}
+                    {selectedComposite.route.route_code}
                   </span>
                 )}
 
@@ -2598,8 +2467,8 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md bg-cyan-50 border border-cyan-200 text-cyan-900 font-bold text-[10px]">
-                  Updated {selectedComposite.confidenceScore.updatedAgoText}
+                <span className="px-2 py-0.5 rounded-md bg-[var(--accent-soft)] border border-[var(--line)] text-[var(--ink)] font-semibold text-[12px]">
+                  {selectedComposite.confidenceScore.updatedAgoText}
                 </span>
                 <LiveDispatchIndicator
                   estimatedDispatchTime={selectedComposite.activeQueue?.estimated_dispatch_time}
@@ -2611,77 +2480,46 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-1 gap-3">
               <div className="md:col-span-2 space-y-2">
-                <h4 className="font-extrabold text-base text-cyan-950">
+                <h4 className="font-bold text-[18px] text-[var(--ink)]">
                   {selectedComposite.route.route_name}
                 </h4>
-                <p className="text-xs text-slate-500">
-                  {selectedComposite.route.origin_name} ➔ {selectedComposite.route.destination_name}
+                <p className="text-[14px] text-[var(--ink-muted)]">
+                  {selectedComposite.route.origin_name} → {selectedComposite.route.destination_name}
                 </p>
 
                 {selectedComposite.route.passing_corridor_note && (
-                  <p className="text-[11px] font-semibold text-amber-950 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-xl">
-                    {selectedComposite.route.passing_corridor_note} Units arrive with onboard passengers before reaching Bauan Plaza &amp; San Pascual.
+                  <p className="text-[13px] text-[var(--warn-text)] bg-[var(--warn-bg)] border border-[var(--warn)]/40 px-3 py-2 rounded-xl">
+                    {selectedComposite.route.passing_corridor_note}
                   </p>
-                )}
-
-                {selectedComposite.route.stops && selectedComposite.route.stops.length > 0 && (
-                  <div className="p-2.5 rounded-xl bg-cyan-50 border border-cyan-200 text-[11px] space-y-1.5">
-                    <div className="font-black text-cyan-950 flex flex-wrap items-center justify-between gap-1">
-                      <span>
-                        {selectedComposite.route.terminal_id === 'term-bauan-pob'
-                          ? `OUTBOUND (${selectedComposite.route.stops[0]?.order ?? 1}→${selectedComposite.route.stops[selectedComposite.route.stops.length - 1]?.order ?? selectedComposite.route.stops.length}): Bauan → Batangas City`
-                          : `RETURN (${selectedComposite.route.stops[0]?.order ?? 15}→${selectedComposite.route.stops[selectedComposite.route.stops.length - 1]?.order ?? selectedComposite.route.stops.length}): Going Back to Bauan`}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-amber-950 bg-amber-100 px-1.5 py-0.5 rounded-md border border-amber-300 text-[10px]">
-                        <ArrowLeftRight className="w-3 h-3" />
-                        Bolbok Diversion Transfer
-                      </span>
-                    </div>
-                    {selectedComposite.route.stops.some((s) => s.is_transfer_hub) && (
-                      <p className="p-2 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 font-semibold text-[11px]">
-                        <strong>Grand Terminal Transfer:</strong>{' '}
-                        {selectedComposite.route.stops.find((s) => s.is_transfer_hub)?.transfer_note}
-                      </p>
-                    )}
-                  </div>
                 )}
 
                 <div className="pt-1">
                   <VisualizerBar
                     currentCount={selectedComposite.activeQueue?.current_passenger_count || 0}
                     maxCapacity={
-                      selectedComposite.activeVehicle?.max_passenger_capacity ||
-                      (selectedComposite.route.vehicle_type === 'Provincial_Bus' ? 49 : 18)
+                      selectedComposite.activeVehicle?.max_passenger_capacity || 18
                     }
                     status={selectedComposite.activeQueue?.current_occupancy_status || 'Maluwag'}
                   />
                 </div>
               </div>
 
-              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5 text-xs">
-                {selectedComposite.route.bus_company && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Operator:</span>
-                    <span className="font-extrabold text-purple-700 truncate max-w-[140px]">
-                      {selectedComposite.route.bus_company}
-                    </span>
-                  </div>
-                )}
+              <div className="p-3 bg-[var(--surface-subtle)] rounded-2xl border border-[var(--line)] space-y-1.5 text-[14px]">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Vehicle:</span>
-                  <span className="font-bold text-slate-900 font-mono">
+                  <span className="text-[var(--ink-muted)]">Vehicle:</span>
+                  <span className="font-semibold text-[var(--ink)] tabular-nums">
                     {selectedComposite.activeVehicle?.body_number || 'PUV'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Plate:</span>
-                  <span className="font-bold text-cyan-700 font-mono">
+                  <span className="text-[var(--ink-muted)]">Plate:</span>
+                  <span className="font-semibold text-[var(--accent)] tabular-nums">
                     {selectedComposite.activeVehicle?.plate_number}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Fare:</span>
-                  <span className="font-bold text-slate-900">
+                  <span className="text-[var(--ink-muted)]">Fare:</span>
+                  <span className="font-semibold text-[var(--ink)] tabular-nums">
                     ₱{selectedComposite.route.base_fare.toFixed(2)}
                   </span>
                 </div>
@@ -2692,19 +2530,19 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenDrawer(selectedComposite)}
-                className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-cyan-600/20 cursor-pointer min-h-[46px]"
+                className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-[var(--brand-700)] hover:bg-[var(--brand-900)] text-white font-semibold text-[14px] flex items-center justify-center gap-1.5 cursor-pointer min-h-[46px]"
               >
-                <span>View Ordered Stop Timeline &amp; Fare Calculator</span>
+                <span>Fare &amp; Bay Info</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onOpenReport(selectedComposite.route.route_id)}
-                className="w-full sm:w-auto py-3 px-4 rounded-xl border border-slate-300 hover:bg-cyan-50 text-cyan-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer min-h-[46px]"
+                className="w-full sm:w-auto py-3 px-4 rounded-xl bg-[var(--accent)] text-white font-semibold text-[14px] flex items-center justify-center gap-1.5 cursor-pointer min-h-[46px]"
               >
-                <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-                <span>Report Capacity</span>
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>Report seats</span>
               </button>
             </div>
           </div>
@@ -2753,7 +2591,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
 
               <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200">
                 <span className="text-slate-500 block text-[11px]">
-                  Estimated Bay Arrival ({selectedVehicle.trafficStatusLabel}):
+                  Estimated Stop Arrival ({selectedVehicle.trafficStatusLabel}):
                 </span>
                 <span className="font-extrabold text-emerald-800 text-sm mt-0.5 block">
                   ~{selectedVehicle.currentEtaMinutes} mins ({selectedVehicle.distanceKm} km out)
@@ -2761,9 +2599,9 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               </div>
 
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
-                <span className="text-slate-500 block text-[11px]">Designated Dock:</span>
+                <span className="text-slate-500 block text-[11px]">Route Signboard:</span>
                 <span className="font-extrabold text-cyan-950 mt-0.5 block">
-                  Bay {selectedVehicle.bayNumber} ({selectedVehicle.routeName})
+                  {selectedVehicle.routeName}
                 </span>
               </div>
             </div>
@@ -2776,7 +2614,7 @@ export const TerminalInteractiveMap: React.FC<TerminalInteractiveMapProps> = ({
               }}
               className="w-full py-3 min-h-[44px] rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
-              <span>View Loading Bay {selectedVehicle.bayNumber} Queue Status</span>
+              <span>View Route Queue Status</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>

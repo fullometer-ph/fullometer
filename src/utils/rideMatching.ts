@@ -59,7 +59,7 @@ export function evaluateCorridorProximity(params: {
   } = params;
 
   const stops: RouteStop[] = route?.stops || [];
-  let nearestStopName = terminal?.name || 'BW Corridor';
+  let nearestStopName = terminal?.name || 'Bauan – Batangas Corridor';
   let nearestStopOrder = 1;
   let minStopDist = Number.POSITIVE_INFINITY;
 
@@ -289,20 +289,17 @@ export function rankApproachingVehicles(params: {
     });
 
     // Prefer jeepneys with available seats when ranking closest quick-select
-    const isJeepney = route.vehicle_type !== 'Provincial_Bus';
     const isFull = q.current_occupancy_status === 'Puno';
     const passingBonus = route.is_passing_corridor && q.dispatch_status === 'Active_Boarding' ? -120 : 0;
     const statusPenalty =
       q.dispatch_status === 'Active_Boarding' ? 0 : q.dispatch_status === 'Next_In_Line' ? 600 : 1400;
     const fullPenalty = isFull ? 900 : 0;
-    const busPenalty = isJeepney ? 0 : 1200;
 
     const score =
       baseDist +
       trafficAdjusted.adjustedMinutes * 180 +
       statusPenalty +
       fullPenalty +
-      busPenalty +
       passingBonus;
 
     rawMatches.push({

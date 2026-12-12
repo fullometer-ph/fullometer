@@ -59,7 +59,7 @@ export const OfflineIndicator: React.FC = () => {
 
   if (showRestored && isOnline && !isWeakSignal) {
     return (
-      <div className="fixed bottom-20 sm:bottom-16 left-3 right-3 sm:left-auto sm:right-4 z-40 flex items-center gap-2 rounded-xl bg-[#EAFBF0] px-3.5 py-2.5 text-[13px] font-medium text-[#166534] shadow-md border border-[#BBF7D0]">
+      <div className="fixed bottom-20 lg:bottom-6 left-3 right-3 sm:left-auto sm:right-4 z-40 flex items-center gap-2 rounded-xl bg-[var(--ok-bg)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--ok-text)] shadow-md border border-[var(--ok)]/30">
         <Wifi className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>Back online · Synced with live rides</span>
       </div>
@@ -70,12 +70,10 @@ export const OfflineIndicator: React.FC = () => {
     return (
       <div
         role="status"
-        className="bg-[#FEF7E6] text-[#92400E] px-4 py-2 text-[13px] font-medium flex items-center justify-center gap-2 border-b border-[#FDE68A]"
+        className="bg-[var(--warn-bg)] text-[var(--warn-text)] px-4 py-2 text-[14px] font-medium flex items-center justify-center gap-2 border-b border-[var(--warn)]/30"
       >
         <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>
-          Offline — showing saved corridor stops &amp; last known rides
-        </span>
+        <span>Offline — showing saved corridor stops &amp; last known rides</span>
       </div>
     );
   }
@@ -83,7 +81,7 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div
       role="status"
-      className="bg-[#FEF7E6] text-[#92400E] px-4 py-2 text-[13px] font-medium flex items-center justify-center gap-2 border-b border-[#FDE68A]"
+      className="bg-[var(--warn-bg)] text-[var(--warn-text)] px-4 py-2 text-[14px] font-medium flex items-center justify-center gap-2 border-b border-[var(--warn)]/30"
     >
       <SignalLow className="w-4 h-4 shrink-0" aria-hidden="true" />
       <span>

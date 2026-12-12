@@ -56,36 +56,43 @@ export const AddMerchantVoucherModal: React.FC<AddMerchantVoucherModalProps> = (
     'School Supplies & Printing',
   ];
 
-  // Preset stop suggestions based on West (BW) Line Palico-Balayan-Batangas Rd landmarks
+  // Preset stop suggestions based on Bauan – San Pascual – Batangas City corridor stops
   const getStopSuggestions = (routeId: string) => {
-    if (routeId.includes('bayan') || routeId.includes('passing')) {
+    if (routeId.includes('lemery')) {
       return [
-        'Manghinao Bridge Crossing (Bauan)',
-        'Bauan Plaza',
-        'San Pascual Palengke / WalterMart',
-        'Caltex San Pascual',
-        'Bolbok Diversion Road',
-        'Caedo (Calicanto)',
+        'In front of BPI Bauan',
+        'In front of Petron Bauan',
+        'Past Citimart Bauan',
+        'WalterMart San Pascual',
+        'In front of San Pascual Public Market',
+        'Across Diversion Road (Bolbok)',
+        'Caedo Commercial Center / Calicanto',
         'WalterMart Lawas',
-        'Traders (Batangas City)',
-        'BDO / Metrobank / Jollibee Batangas',
+        'Shell Lawas Terminal (across WalterMart Lawas)',
       ];
     }
-    if (routeId.includes('bus')) {
+    if (routeId.includes('mabini')) {
       return [
-        'Manghinao Bridge Crossing (Bauan)',
-        'Bauan Plaza',
-        'San Pascual Palengke / WalterMart',
-        'Bolbok Diversion Road',
-        'Batangas Grand Central Terminal',
+        'In front of BPI Bauan',
+        'In front of Petron Bauan',
+        'Past Citimart Bauan',
+        'WalterMart San Pascual',
+        'In front of San Pascual Public Market',
+        'Diversion Road (Bolbok)',
+        'Total Gas Station / Near BatStateU Pablo Borbon',
       ];
     }
     return [
-      'Bauan Plaza',
-      'San Pascual Palengke / WalterMart',
-      'Caltex San Pascual',
-      'Bolbok Diversion Road',
-      'Batangas Grand Central Terminal',
+      'In front of BPI Bauan / Bauan Plaza',
+      'In front of Petron Bauan',
+      'Past Citimart Bauan',
+      'WalterMart San Pascual',
+      'In front of San Pascual Public Market',
+      'Across Diversion Road (Bolbok)',
+      'Caedo Commercial Center / Calicanto',
+      'WalterMart Lawas',
+      'Nuciti Central Batangas',
+      'Baymall / In front of Jollibee (Rizal Avenue)',
     ];
   };
 

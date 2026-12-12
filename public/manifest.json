@@ -11,13 +11,13 @@
   "theme_color": "#0A5A70",
   "icons": [
     {
-      "src": "./favicon.ico",
+      "src": "./logo.png",
       "sizes": "192x192 512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./favicon.ico",
+      "src": "./logo.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
